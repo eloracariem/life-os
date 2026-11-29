@@ -21,6 +21,18 @@ const AREAS = ['Financial Independence', 'Home & Moving Out', 'Freelance Career'
 const IDEA_STATUS = ['Captured', 'Researching', 'Testing', 'Pursuing', 'Rejected'];
 const MODELS = ['Service', 'Physical product', 'Digital product', 'Subscription', 'Affiliate or marketplace', 'Other'];
 const SCORE = (v) => { const x = Math.round(Number(v)); return x >= 1 && x <= 5 ? String(x) : null; };
+const HABITS = { morning: 'Morning routine', deep: 'Deep work block', movement: 'Movement', reading: 'Reading or learning', plan: 'Daily plan done', shutdown: 'Evening shutdown' };
+const LIFELOG_TYPES = ['Gratitude', 'Reflection', 'Insight', 'Milestone', 'Accomplishment', 'Lesson learned'];
+const K_TYPES = ['Claude conversation', 'ChatGPT conversation', 'AI analysis', 'Market research', 'Strategy document', 'Decision', 'Experiment', 'Lesson learned', 'Prompt', 'Workflow', 'SOP or checklist', 'Template', 'Tool or software', 'Website or document', 'Design inspiration', 'Book', 'Course', 'Article', 'Framework or mental model', 'Insight'];
+const K_TOPICS = ['Business strategy', 'Marketing', 'Sales', 'Shopify', 'Freelancing', 'Finance', 'Productivity', 'AI', 'Design', 'Mindset', 'Health'];
+const K_STATUS = ['To review', 'Reviewing', 'Reviewed'];
+const USEFUL = ['Essential', 'Useful', 'Maybe', 'Archive'];
+const CAREER_TYPES = ['Skill to develop', 'Portfolio piece', 'Case study', 'Achievement', 'Rate change', 'Income opportunity', 'Learning resource'];
+const CAREER_STATUS = ['Idea', 'In progress', 'Done'];
+const ADMIN_TYPES = ['Shopping list', 'Document', 'Renewal or subscription', 'Useful information'];
+const ADMIN_CATS = ['Housing', 'Health', 'Money and tax', 'Work and contracts', 'Travel', 'Identity and legal', 'Household', 'Other'];
+const httpsUrl = (v) => (typeof v === 'string' && /^https?:\/\/\S+$/.test(v.trim()) ? v.trim().slice(0, 1900) : null);
+const dayTitle = (iso) => { const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
 const PLAN_FIELDS = {
   rent: 'Rent', utilities: 'Utilities', food: 'Food', transport: 'Transport', other: 'Other Essentials',
   deposit: 'Deposit', furniture: 'Furniture & Essentials', moving: 'Moving Costs', emMonths: 'Emergency Fund (months)'
@@ -100,6 +112,86 @@ async function handle(a) {
     case 'planTargetDate': {
       const pid = id(a.id); if (!pid) throw bad('Unknown plan');
       return updatePage(pid, { 'Target Move-Out Date': W.date(isoDate(a.value)) });
+    }
+    case 'daily': {
+      const date = isoDate(a.date) || today();
+      const props = {};
+      if (HABITS[a.field]) props[HABITS[a.field]] = W.checkbox(!!a.value);
+      else if (a.field === 'energy') { const e = n(a.value); props['Energy (1-5)'] = W.number(e === null ? null : Math.max(1, Math.min(5, Math.round(e)))); }
+      else if (a.field === 'win') props['One win'] = W.text(str(a.value, 500));
+      else throw bad('Unknown habit');
+      if (id(a.id)) return updatePage(a.id, props);
+      return createPage(DS.daily, { Day: W.title(dayTitle(date)), Date: W.date(date), ...props });
+    }
+    case 'createLifeLog': {
+      const entry = str(a.entry, 500); if (!entry) throw bad('Write a line first');
+      const props = { Entry: W.title(entry), Date: W.date(isoDate(a.date) || today()) };
+      if (oneOf(a.logType, LIFELOG_TYPES)) props.Type = W.select(a.logType);
+      if (str(a.notes)) props.Notes = W.text(str(a.notes, 1500));
+      return createPage(DS.lifelog, props);
+    }
+    case 'createReview': {
+      const start = isoDate(a.start) || today();
+      const kind = oneOf(a.reviewType, ['Weekly', 'Monthly', 'Business monthly']) || 'Weekly';
+      const props = { Review: W.title(kind + ' review · ' + dayTitle(start)), Type: W.select(kind), 'Period Start': W.date(start), Completed: W.checkbox(true) };
+      if (str(a.wins)) props.Wins = W.text(str(a.wins, 1500));
+      if (str(a.forward)) props['What moved me forward'] = W.text(str(a.forward, 1500));
+      if (str(a.drop)) props['What to drop or postpone'] = W.text(str(a.drop, 1500));
+      if (str(a.top3)) props['Top 3 for next period'] = W.text(str(a.top3, 1500));
+      if (n(a.energy) !== null) props['Energy (1-5)'] = W.number(Math.max(1, Math.min(5, Math.round(n(a.energy)))));
+      if (n(a.income) !== null) props['Income (EUR)'] = W.number(n(a.income));
+      if (n(a.expenses) !== null) props['Expenses (EUR)'] = W.number(n(a.expenses));
+      return createPage(DS.reviews, props);
+    }
+    case 'createKnowledge': {
+      const title = str(a.title); if (!title) throw bad('Give it a name');
+      const props = { Resource: W.title(title), Status: W.status(oneOf(a.status, K_STATUS) || 'To review') };
+      if (oneOf(a.kType, K_TYPES)) props.Type = W.select(a.kType);
+      const topics = (Array.isArray(a.topics) ? a.topics : [a.topic]).filter((t) => K_TOPICS.includes(t));
+      if (topics.length) props.Topic = W.multi(topics);
+      if (oneOf(a.usefulness, USEFUL)) props.Usefulness = W.select(a.usefulness);
+      if (httpsUrl(a.url)) props['Source URL'] = W.url(httpsUrl(a.url));
+      if (str(a.summary)) props.Summary = W.text(str(a.summary, 1900));
+      if (str(a.takeaways)) props['Key Takeaways'] = W.text(str(a.takeaways, 1900));
+      return createPage(DS.knowledge, props);
+    }
+    case 'knowledgeStatus': {
+      const pid = id(a.id); const s = oneOf(a.status, K_STATUS); if (!pid || !s) throw bad('Unknown item or status');
+      return updatePage(pid, { Status: W.status(s) });
+    }
+    case 'createCareer': {
+      const entry = str(a.entry); if (!entry) throw bad('Give it a name');
+      const props = { Entry: W.title(entry), Status: W.status(oneOf(a.status, CAREER_STATUS) || 'Idea') };
+      if (oneOf(a.careerType, CAREER_TYPES)) props.Type = W.select(a.careerType);
+      if (oneOf(a.priority, PRIOS)) props.Priority = W.select(a.priority);
+      if (isoDate(a.date)) props.Date = W.date(a.date);
+      if (httpsUrl(a.link)) props.Link = W.url(httpsUrl(a.link));
+      if (str(a.notes)) props.Notes = W.text(str(a.notes, 1500));
+      return createPage(DS.career, props);
+    }
+    case 'careerStatus': {
+      const pid = id(a.id); const s = oneOf(a.status, CAREER_STATUS); if (!pid || !s) throw bad('Unknown entry or status');
+      return updatePage(pid, { Status: W.status(s) });
+    }
+    case 'createAdmin': {
+      const item = str(a.item); if (!item) throw bad('Give it a name');
+      const props = { Item: W.title(item) };
+      if (oneOf(a.adminType, ADMIN_TYPES)) props.Type = W.select(a.adminType);
+      if (oneOf(a.category, ADMIN_CATS)) props.Category = W.select(a.category);
+      if (n(a.cost) !== null) props['Cost (EUR)'] = W.number(n(a.cost));
+      if (isoDate(a.date)) props['Renewal or Expiry Date'] = W.date(a.date);
+      if (httpsUrl(a.link)) props.Link = W.url(httpsUrl(a.link));
+      if (str(a.notes)) props.Notes = W.text(str(a.notes, 1500));
+      return createPage(DS.admin, props);
+    }
+    case 'adminGotIt': {
+      const pid = id(a.id); if (!pid) throw bad('Unknown item');
+      return updatePage(pid, { 'Got It': W.checkbox(!!a.value) });
+    }
+    case 'maintenanceDone': {
+      const pid = id(a.id); const days = n(a.repeat); if (!pid || !days || days <= 0) throw bad('This item has no repeat interval');
+      const d = new Date(); d.setUTCDate(d.getUTCDate() + Math.round(days));
+      return updatePage(pid, { 'Next Due': W.date(d.toISOString().slice(0, 10)) });
     }
     default:
       throw bad('Unknown action');

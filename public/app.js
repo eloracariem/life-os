@@ -37,7 +37,7 @@ function load(fresh){
  .catch(function(e){loadErr=e.message||'Could not load your Notion';render(true);});
 }
 function act(payload,okMsg){
- if(busy)return Promise.resolve(false);busy=true;toast('Saving to Notion…');
+ if(busy){toast('One moment, still saving the last change…');return Promise.resolve(false);}busy=true;toast('Saving to Notion…');
  return fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
  .then(function(r){if(r.status===401){location.href='/login';throw new Error('Signed out');}return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Could not save');});})
  .then(function(){busy=false;toast(okMsg||'Saved to Notion');return load(true).then(function(){return true;});})
@@ -155,11 +155,11 @@ var NAV=[
  {id:'freelance',l:'Freelance Career',i:'briefcase'},
  {id:'goals',l:'Goals & Projects',i:'target'},
  {g:'Build and grow',id:'business',l:'Business & Ideas',i:'store'},
+ {id:'learning',l:'Learning & Knowledge',i:'book'},
+ {id:'ai',l:'AI & Strategy Library',i:'spark'},
  {id:'vision',l:'Vision Board',i:'image'},
- {id:'personal',l:'Personal Life',i:'heart',soon:1},
- {id:'learning',l:'Learning & Knowledge',i:'book',soon:1},
- {id:'ai',l:'AI & Strategy Library',i:'spark',soon:1},
- {id:'resources',l:'Resources & Admin',i:'folder',soon:1}
+ {g:'Life and rhythm',id:'personal',l:'Personal Life',i:'heart'},
+ {id:'resources',l:'Resources & Admin',i:'folder'}
 ];
 function route(){var h=(location.hash||'').replace('#','');return NAV.some(function(n){return n.id===h;})?h:'dashboard';}
 function sideHTML(r){var h='<div class="brand"><div class="mono">L</div><div><b>LIFE OS</b><span>Personal and business</span></div></div><nav class="nav" aria-label="Areas">';
@@ -214,6 +214,8 @@ function comingUp(){var o=[];
  D.milestones.forEach(function(m){if(m.target&&m.status!=='Done'){var d=daysTo(m.target);if(d!==null&&d>=-7&&d<=60)o.push({d:d,iso:m.target,t:m.title,k:'Milestone'});}});
  D.goals.forEach(function(g){if(g.target&&g.status!=='Achieved'){var d=daysTo(g.target);if(d!==null&&d>=0&&d<=90)o.push({d:d,iso:g.target,t:g.title,k:(g.type||'Goal')+' goal'});}});
  D.tasks.forEach(function(t){if(!isDone(t)&&t.due){var d=daysTo(t.due);if(d!==null&&d>=2&&d<=14)o.push({d:d,iso:t.due,t:t.title,k:'Task'});}});
+ (D.admin||[]).forEach(function(x){if(x.date&&x.type!=='Shopping list'){var d=daysTo(x.date);if(d!==null&&d>=-3&&d<=30)o.push({d:d,iso:x.date,t:x.item,k:x.type||'Admin'});}});
+ (D.lifestyle||[]).forEach(function(x){if(x.type==='Maintenance'&&x.nextDue){var d=daysTo(x.nextDue);if(d!==null&&d>=-3&&d<=7)o.push({d:d,iso:x.nextDue,t:x.item,k:'Self-care'});}});
  return o.sort(function(a,b){return a.d-b.d;}).slice(0,6);}
 
 function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
@@ -238,7 +240,7 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
   +'<form class="ask" id="askform"><input id="askin" type="text" autocomplete="off" placeholder="Ask about your day, income, move or ideas" aria-label="Ask the assistant"><button type="submit" aria-label="Send">'+icon('send')+'</button></form></div></div>';
  var cu=comingUp();
  h+='<div class="colm"><div class="card"><div class="ch"><h2>Today\'s focus</h2>'+src('Tasks')+'</div><div class="rows">'+(open.slice(0,6).map(function(x){return taskRow(x.t,true);}).join('')||emptyMsg('All clear. Add a task to plan your next move.'))+'</div></div>'
-  +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Milestones · Goals')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+esc(e.t)+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
+  +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Goals · Admin')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+esc(e.t)+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
   +'<div class="card"><div class="ch"><h2>Moving out</h2>'+src('Moving-Out Plan')+'</div>'+(pr===null?emptyMsg('Add your rent, costs and fund to the Moving-Out Plan to see progress here.'):'<div class="big">'+pc(pr)+'</div><div class="bar" style="margin:12px 0 12px"><i style="width:'+clamp(pr,0,100)+'%"></i></div>'+kv('Saved so far',eur(pl.saved))+kv('Still to go',eur(pl.remaining))+kv('Ready by',esc(shownDate(pl.projected)||'-')))+'</div></div></div>';
  var act=D.projects.filter(function(p){return p.status!=='Done';}).sort(function(a,b){var o={Active:0,Blocked:1,Planning:2};return (o[a.status]??3)-(o[b.status]??3);}).slice(0,7);
  h+='<div class="g">'+incomeCommand()+'<div class="card c7"><div class="ch"><h2>Projects in motion</h2>'+src('Projects')+'</div>'+projectRows(act)+'</div>';
@@ -333,14 +335,79 @@ function viewVision(){var v=D.vision.slice().sort(function(a,b){var o={Active:0,
  if(!v.length)return h+'<div class="card empty" style="margin-top:18px"><h2>Your board is empty</h2><p>Add cards to the Vision Board database in Notion and they appear here.</p></div>';
  return h+'<div class="vgrid" style="margin-top:18px">'+v.map(function(c){var img=c.images[0];
   return '<div class="vcard'+(img?' img':'')+'"'+(img?' style="background-image:url(\''+esc(img).replace(/'/g,'%27')+'\')"':'')+'><small>'+esc(c.section||c.type||'Vision')+(c.current?' · Now':'')+'</small><p>'+esc(c.title)+'</p>'+(c.affirmation?'<em>'+esc(c.affirmation)+'</em>':'')+(c.goalProgress!=null?'<em>Linked goal '+pc(c.goalProgress)+'</em>':'')+'</div>';}).join('')+'</div>';}
-var SOON={
- personal:['Personal Life','Daily rhythm, routines, wellbeing and life admin in one calm view.',['Daily Log','Routines','Life Log','Life Admin','Lifestyle Items']],
- learning:['Learning & Knowledge','Courses, notes and what you are studying this quarter.',['Knowledge and Resources']],
- ai:['AI & Strategy Library','Prompts, frameworks and strategies you reuse.',['Knowledge and Resources']],
- resources:['Resources & Admin','Documents, templates, subscriptions and the paperwork of running your life.',['Life Admin','Knowledge and Resources']]
-};
-function viewSoon(id){var s=SOON[id];return '<div class="page-h"><div><div class="eyebrow">Build and grow</div><h1>'+s[0]+'</h1><p>'+s[1]+'</p></div></div><div class="card empty" style="margin-top:18px"><h2>Coming in the next update</h2><p style="margin:0 auto;max-width:48ch">This page will read from these Notion databases:</p><div class="chips">'+s[2].map(function(n){return '<span class="src">Notion · '+n+'</span>';}).join('')+'</div></div>';}
-function view(r){if(r==='dashboard')return viewDashboard();if(r==='financial')return viewFinancial();if(r==='freelance')return viewFreelance();if(r==='goals')return viewGoals();if(r==='business')return viewBusiness();if(r==='vision')return viewVision();return viewSoon(r);}
+/* ---------- personal life ---------- */
+var HAB=[['morning','Morning routine'],['deep','Deep work block'],['movement','Movement'],['reading','Reading or learning'],['plan','Daily plan done'],['shutdown','Evening shutdown']];
+function todayLog(){var t=isoToday();return D.daily.find(function(x){return x.date&&x.date.slice(0,10)===t;})||null;}
+function habitPct(x){if(!x)return 0;if(x.score!=null)return x.score;var n=0;HAB.forEach(function(h){if(x.habits[h[1]])n++;});return n/HAB.length*100;}
+function last14(){var o=[],b=base();for(var i=13;i>=0;i--){var d=new Date(b.getFullYear(),b.getMonth(),b.getDate()-i),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');var x=D.daily.find(function(r){return r.date&&r.date.slice(0,10)===k;});o.push({k:k,d:d,x:x,p:x?habitPct(x):null});}return o;}
+function streak(){var s=0,b=base();for(var i=0;i<60;i++){var d=new Date(b.getFullYear(),b.getMonth(),b.getDate()-i),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');var x=D.daily.find(function(r){return r.date&&r.date.slice(0,10)===k;});if(x&&habitPct(x)>=50)s++;else if(i>0)break;}return s;}
+function habitChart(days){var W=420,H=150,pl=8,pr=8,pt=12,pb=22,iw=W-pl-pr,ih=H-pt-pb,step=iw/days.length,bw=step*.6,g='';
+ [0,50,100].forEach(function(v){var y=pt+ih-ih*v/100;g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" class="grid"/>';});
+ days.forEach(function(d,i){var x=pl+step*i+(step-bw)/2;if(d.p===null){g+='<rect x="'+x+'" y="'+(pt+ih-3)+'" width="'+bw+'" height="3" rx="1.5" class="bar-o"/>';}else{var h=Math.max(ih*d.p/100,3);g+='<rect x="'+x+'" y="'+(pt+ih-h)+'" width="'+bw+'" height="'+h+'" rx="4" class="'+(i===days.length-1?'bar-c':'bar-o')+'" style="'+(i===days.length-1?'':'opacity:.55')+'"><title>'+d.d.getDate()+' '+MS[d.d.getMonth()]+': '+Math.round(d.p)+'%</title></rect>';}
+  if(i%2===days.length%2||i===days.length-1)g+='<text x="'+(x+bw/2)+'" y="'+(H-6)+'" text-anchor="middle" class="ax">'+d.d.getDate()+'</text>';});
+ return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Habit score for the last 14 days">'+g+'</svg>';}
+function viewPersonal(){var t=todayLog(),days=last14(),logged=days.filter(function(d){return d.p!==null;}),avgP=avg(logged.map(function(d){return d.p;})),en=D.daily.slice(0,7).map(function(x){return x.energy;}).filter(function(x){return x!=null;});
+ var h='<div class="page-h"><div><div class="eyebrow">Life and rhythm</div><h1>Personal Life</h1><p>Your daily rhythm, routines, reflections and the small things that keep life running well.</p></div><div class="acts"><button class="btn" data-act="new" data-kind="lifelog">'+icon('plus')+'Life log</button><button class="btn pri" data-act="new" data-kind="review">'+icon('check')+'Weekly review</button></div></div>';
+ h+='<div class="kpis">'+kpi('check','Today',pc(habitPct(t)),t?'of your habits done':'nothing ticked yet','mut')+kpi('bolt','Streak',streak()+' day'+(streak()===1?'':'s'),'at 50% or more','mut')+kpi('trend','14-day average',logged.length?pc(avgP):'-',logged.length+' days logged','mut')+kpi('heart','Energy',en.length?(Math.round(avg(en)*10)/10)+' / 5':'-','average, last 7 logs','mut')+'</div><div class="g">';
+ h+='<div class="card c5"><div class="ch"><h2>Today\'s habits</h2>'+src('Daily Log')+'</div><div class="rows">'+HAB.map(function(x){var on=!!(t&&t.habits[x[1]]);return '<div class="row'+(on?' done':'')+'"><button class="chk'+(on?' on':'')+'" data-act="habit" data-f="'+x[0]+'" aria-pressed="'+on+'" aria-label="'+x[1]+'">'+icon('check')+'</button><div class="t"><b>'+x[1]+'</b></div></div>';}).join('')+'</div>'
+  +'<div class="sub">Energy today</div><div class="seg" role="group" aria-label="Energy today">'+[1,2,3,4,5].map(function(n){return '<button data-act="energy" data-v="'+n+'" class="'+(t&&t.energy===n?'on':'')+'" aria-label="Energy '+n+' of 5">'+n+'</button>';}).join('')+'</div>'
+  +'<div class="sub">One win</div><input class="in" data-win type="text" maxlength="300" placeholder="What went well today?" value="'+esc(t&&t.win||'')+'" aria-label="One win today"><p class="hint">Saves when you leave the field.</p></div>';
+ h+='<div class="card c7"><div class="ch"><h2>Last 14 days</h2>'+src('Daily Log')+'</div>'+habitChart(days)+'<div class="sub">Recent wins</div>'+(D.daily.filter(function(x){return x.win;}).slice(0,4).map(function(x){return '<div class="kv"><span>'+esc(fmtDay(x.date))+'</span><b style="font-weight:500;text-align:right">'+esc(x.win)+'</b></div>';}).join('')||emptyMsg('Write one win a day and they collect here.'))+'</div>';
+ h+='<div class="card c6"><div class="ch"><h2>Routines</h2>'+src('Routines')+'</div>'+(D.routines.length?'<div class="sc">'+D.routines.map(function(r){return '<div class="cc" style="background:var(--inset)"><b>'+esc(r.name)+'</b><small>'+esc([r.type,r.minutes?r.minutes+' min':'',r.energy?r.energy+' energy':''].filter(Boolean).join(' · '))+'</small>'+(r.when?'<small>'+esc(r.when)+'</small>':'')+'</div>';}).join('')+'</div>':emptyMsg('No routines yet. Add them in Notion.'))+'</div>';
+ h+='<div class="card c6"><div class="ch"><h2>Life log</h2>'+src('Life Log')+'</div>'+(D.lifelog.length?'<div class="rows">'+D.lifelog.slice(0,8).map(function(x){return '<div class="row"><div class="t"><b>'+esc(x.entry)+'</b><small>'+esc(x.type||'Entry')+(x.date?' · '+esc(fmtDay(x.date)):'')+'</small></div></div>';}).join('')+'</div>':emptyMsg('Gratitude, reflections and milestones you add appear here.'))+'<div style="margin-top:12px"><button class="btn" data-act="new" data-kind="lifelog">'+icon('plus')+'Add a line</button></div></div>';
+ var due=D.lifestyle.filter(function(x){return x.type==='Maintenance'&&x.nextDue;}).map(function(x){return {x:x,d:daysTo(x.nextDue)};}).sort(function(a,b){return a.d-b.d;}).slice(0,6);
+ var wish=D.lifestyle.filter(function(x){return x.type==='Wishlist'&&(x.status==='Want'||x.status==='Idea');});
+ h+='<div class="card c6"><div class="ch"><h2>Self-care and upkeep</h2>'+src('Lifestyle Items')+'</div>'+(due.length?'<div class="rows">'+due.map(function(o){return '<div class="row"><div class="t"><b>'+esc(o.x.item)+'</b><small>'+esc(o.x.category||'')+(o.x.repeat?' · every '+o.x.repeat+' days':'')+'</small></div>'+dueChip(o.d)+(o.x.repeat?'<button class="btn" style="padding:5px 11px" data-act="maint" data-id="'+o.x.id+'" data-r="'+o.x.repeat+'">Done</button>':'')+'</div>';}).join('')+'</div>':emptyMsg('Add maintenance items with a Next Due date and repeat interval in Notion.'))+'</div>';
+ h+='<div class="card c6"><div class="ch"><h2>Wishlist</h2>'+src('Lifestyle Items')+'</div>'+(wish.length?wish.slice(0,8).map(function(x){return '<div class="kv"><span>'+(x.link?'<a class="link" href="'+esc(x.link)+'" target="_blank" rel="noopener noreferrer">'+esc(x.item)+'</a>':esc(x.item))+'</span><b>'+(x.price!=null?eur(x.price):'')+'</b></div>';}).join('')+kv('Total','<span>'+eur(sum(wish.map(function(x){return x.price||0;})))+'</span>','tot'):emptyMsg('Nothing on the wishlist.'))+'</div>';
+ var rv=D.reviews.slice(0,4);
+ h+='<div class="card c12"><div class="ch"><h2>Reviews</h2>'+src('Reviews')+'</div>'+(rv.length?'<div class="board">'+rv.map(function(r){return '<div class="cc"><b>'+esc(r.type||'Review')+' · '+esc(fmtDay(r.start))+'</b>'+(r.wins?'<small><b style="font-size:12px">Wins:</b> '+esc(r.wins)+'</small>':'')+(r.top3?'<small><b style="font-size:12px">Next:</b> '+esc(r.top3)+'</small>':'')+(r.energy?'<small>Energy '+r.energy+' / 5</small>':'')+'</div>';}).join('')+'</div>':emptyMsg('No reviews yet. Five minutes on Sunday: start one with Weekly review.'))+'</div>';
+ return h+'</div>';}
+
+/* ---------- knowledge ---------- */
+var LEARN_T=['Book','Course','Article','Lesson learned','Insight','Framework or mental model','Website or document','Design inspiration'];
+var K_ST=['To review','Reviewing','Reviewed'];
+var kFilter={learning:{q:'',t:''},ai:{q:'',t:''}};
+function kCard(k){return '<div class="cc idea"><div class="top2"><b class="nm">'+(k.url?'<a class="link" style="font:inherit" href="'+esc(k.url)+'" target="_blank" rel="noopener noreferrer">'+esc(k.title)+'</a>':esc(k.title))+'</b>'+(k.usefulness?'<span class="chip '+(k.usefulness==='Essential'?'hot':'')+'">'+esc(k.usefulness)+'</span>':'')+'</div><div>'+(k.type?'<span class="chip">'+esc(k.type)+'</span> ':'')+k.topics.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join(' ')+'</div>'
+ +(k.summary?'<small>'+esc(k.summary)+'</small>':'')+(k.takeaways?'<small><b style="font-size:12px">Takeaways:</b> '+esc(k.takeaways)+'</small>':'')+'<small>Added '+esc(fmtDay(k.added))+'</small>'
+ +'<select data-act="kstatus" data-id="'+k.id+'" aria-label="Status for '+esc(k.title)+'">'+K_ST.map(function(o){return '<option'+(o===(k.status||'To review')?' selected':'')+'>'+o+'</option>';}).join('')+'</select></div>';}
+function kList(which){var isL=which==='learning',f=kFilter[which];var all=D.knowledge.filter(function(k){var lt=LEARN_T.indexOf(k.type)>=0;return isL?lt:!lt;});
+ var types=[];all.forEach(function(k){if(k.type&&types.indexOf(k.type)<0)types.push(k.type);});
+ var q=f.q.toLowerCase(),list=all.filter(function(k){return (!f.t||k.type===f.t)&&(!q||(k.title+' '+(k.summary||'')+' '+(k.takeaways||'')+' '+k.topics.join(' ')).toLowerCase().indexOf(q)>=0);});
+ return {all:all,types:types,list:list};}
+function kSection(which){var r=kList(which),f=kFilter[which];
+ return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px"><input class="in" style="max-width:320px" type="search" data-ksearch="'+which+'" placeholder="Search titles, summaries, topics" value="'+esc(f.q)+'" aria-label="Search"><div class="chips2" style="margin:0;justify-content:flex-start"><button data-act="kfilter" data-w="'+which+'" data-t="" style="'+(!f.t?'border-color:var(--accent);color:var(--accent)':'')+'">All '+r.all.length+'</button>'+r.types.map(function(t){var n=r.all.filter(function(k){return k.type===t;}).length;return '<button data-act="kfilter" data-w="'+which+'" data-t="'+esc(t)+'" style="'+(f.t===t?'border-color:var(--accent);color:var(--accent)':'')+'">'+esc(t)+' '+n+'</button>';}).join('')+'</div></div>'
+  +'<div id="klist-'+which+'">'+kGrid(r.list)+'</div>';}
+function kGrid(list){return list.length?'<div class="board">'+list.slice(0,60).map(kCard).join('')+'</div>':emptyMsg('Nothing here yet.');}
+var CAREER_T=['Skill to develop','Portfolio piece','Case study','Achievement','Rate change','Income opportunity','Learning resource'];
+function viewLearning(){var r=kList('learning'),cs=D.career;
+ var skills=cs.filter(function(c){return c.type==='Skill to develop';}),inProg=cs.filter(function(c){return c.status==='In progress';});
+ var h='<div class="page-h"><div><div class="eyebrow">Build and grow</div><h1>Learning & Knowledge</h1><p>Skills you are building, proof of your work, and what you are reading and studying.</p></div><div class="acts"><button class="btn" data-act="new" data-kind="career">'+icon('plus')+'Career entry</button><button class="btn pri" data-act="new" data-kind="knowledge" data-pre="learning">'+icon('plus')+'Add to library</button></div></div>';
+ h+='<div class="kpis">'+kpi('spark','Skills in progress',String(skills.filter(function(c){return c.status==='In progress';}).length),skills.length+' on your list','mut')+kpi('briefcase','Portfolio and case studies',String(cs.filter(function(c){return c.type==='Portfolio piece'||c.type==='Case study';}).length),'logged','mut')+kpi('book','To review',String(r.all.filter(function(k){return (k.status||'To review')==='To review';}).length),'in your learning library','mut')+kpi('trend','Achievements',String(cs.filter(function(c){return c.type==='Achievement';}).length),'logged','mut')+'</div><div class="g">';
+ var cols=['Idea','In progress','Done'];
+ h+='<div class="card c12"><div class="ch"><h2>Career log</h2>'+src('Career Log')+'</div>'+(cs.length?'<div class="board">'+cols.map(function(s){var items=cs.filter(function(c){return (c.status||'Idea')===s;});return '<div class="col"><h3>'+s+'<span>'+items.length+'</span></h3>'+items.map(function(c){return '<div class="cc"><b>'+(c.link?'<a class="link" style="font:inherit" href="'+esc(c.link)+'" target="_blank" rel="noopener noreferrer">'+esc(c.entry)+'</a>':esc(c.entry))+'</b><small>'+esc([c.type,c.priority?c.priority+' priority':''].filter(Boolean).join(' · '))+'</small>'+(c.notes?'<small>'+esc(c.notes)+'</small>':'')+'<select data-act="cstatus2" data-id="'+c.id+'" aria-label="Status for '+esc(c.entry)+'">'+cols.map(function(o){return '<option'+(o===(c.status||'Idea')?' selected':'')+'>'+o+'</option>';}).join('')+'</select></div>';}).join('')+'</div>';}).join('')+'</div>':emptyMsg('Log skills to develop, portfolio pieces, achievements and rate changes with Career entry.'))+'</div>';
+ h+='<div class="card c12"><div class="ch"><h2>Learning library</h2>'+src('Knowledge and Resources')+'</div>'+kSection('learning')+'</div>';
+ return h+'</div>';}
+function viewAI(){var r=kList('ai');
+ var h='<div class="page-h"><div><div class="eyebrow">Build and grow</div><h1>AI & Strategy Library</h1><p>Your AI conversations, prompts, research, decisions and playbooks, searchable in one place.</p></div><div class="acts"><button class="btn pri" data-act="new" data-kind="knowledge" data-pre="ai">'+icon('plus')+'Add to library</button></div></div>';
+ function count(ts){return r.all.filter(function(k){return ts.indexOf(k.type)>=0;}).length;}
+ h+='<div class="kpis">'+kpi('spark','AI conversations',String(count(['Claude conversation','ChatGPT conversation','AI analysis'])),'saved','mut')+kpi('list','Prompts and workflows',String(count(['Prompt','Workflow','SOP or checklist','Template'])),'ready to reuse','mut')+kpi('target','Strategy and decisions',String(count(['Strategy document','Decision','Market research','Experiment'])),'on record','mut')+kpi('book','To review',String(r.all.filter(function(k){return (k.status||'To review')==='To review';}).length),'waiting for you','mut')+'</div>';
+ return h+'<div class="g"><div class="card c12"><div class="ch"><h2>Library</h2>'+src('Knowledge and Resources')+'</div>'+kSection('ai')+'</div></div>';}
+
+/* ---------- resources & admin ---------- */
+function viewResources(){var A=D.admin;
+ var ren=A.filter(function(x){return x.type==='Renewal or subscription';}),soon=A.filter(function(x){return x.date;}).map(function(x){return {x:x,d:daysTo(x.date)};}).filter(function(o){return o.d!==null&&o.d<=60;}).sort(function(a,b){return a.d-b.d;});
+ var shop=A.filter(function(x){return x.type==='Shopping list';}),docs=A.filter(function(x){return x.type==='Document';}),info=A.filter(function(x){return x.type==='Useful information';});
+ var subCost=sum(ren.map(function(x){return x.cost||0;}));
+ var h='<div class="page-h"><div><div class="eyebrow">Life and rhythm</div><h1>Resources & Admin</h1><p>Renewals, documents, shopping and the paperwork of running your life. Never store passwords or full card or ID numbers here.</p></div><div class="acts"><button class="btn pri" data-act="new" data-kind="admin">'+icon('plus')+'Add item</button></div></div>';
+ h+='<div class="kpis">'+kpi('cal','Due in 60 days',String(soon.length),soon.filter(function(o){return o.d<0;}).length+' already past','mut')+kpi('euro','Renewals and subscriptions',eur(subCost),ren.length+' items, as entered','mut')+kpi('list','Shopping list',String(shop.filter(function(x){return !x.gotIt;}).length),'still to get','mut')+kpi('folder','Documents',String(docs.length),'recorded','mut')+'</div><div class="g">';
+ h+='<div class="card c6"><div class="ch"><h2>Coming due</h2>'+src('Life Admin')+'</div>'+(soon.length?'<div class="rows">'+soon.map(function(o){return '<div class="row"><div class="t"><b>'+esc(o.x.item)+'</b><small>'+esc([o.x.type,o.x.category,o.x.cost!=null?eur(o.x.cost):''].filter(Boolean).join(' · '))+'</small></div>'+dueChip(o.d)+'</div>';}).join('')+'</div>':emptyMsg('No renewals or expiry dates in the next 60 days.'))+'</div>';
+ h+='<div class="card c6"><div class="ch"><h2>Shopping list</h2>'+src('Life Admin')+'</div>'+(shop.length?'<div class="rows">'+shop.sort(function(a,b){return a.gotIt-b.gotIt;}).map(function(x){return '<div class="row'+(x.gotIt?' done':'')+'"><button class="chk'+(x.gotIt?' on':'')+'" data-act="gotit" data-id="'+x.id+'" data-v="'+(x.gotIt?0:1)+'" aria-pressed="'+x.gotIt+'" aria-label="Got it: '+esc(x.item)+'">'+icon('check')+'</button><div class="t"><b>'+esc(x.item)+'</b>'+(x.category?'<small>'+esc(x.category)+'</small>':'')+'</div>'+(x.cost!=null?'<span class="chip">'+eur(x.cost)+'</span>':'')+'</div>';}).join('')+'</div>':emptyMsg('Shopping list is empty.'))+'</div>';
+ function table(list,title){return '<div class="card c6"><div class="ch"><h2>'+title+'</h2>'+src('Life Admin')+'</div>'+(list.length?list.map(function(x){return '<div class="kv"><span>'+(x.link?'<a class="link" href="'+esc(x.link)+'" target="_blank" rel="noopener noreferrer">'+esc(x.item)+'</a>':esc(x.item))+(x.notes?'<br><small style="color:var(--muted)">'+esc(x.notes)+'</small>':'')+'</span><b style="font-weight:500">'+esc([x.category,x.hasFile?'File in Notion':'',x.date?shownDate(x.date):''].filter(Boolean).join(' · '))+'</b></div>';}).join(''):emptyMsg('Nothing here yet.'))+'</div>';}
+ h+=table(ren,'Renewals and subscriptions')+table(docs,'Documents')+table(info,'Useful information');
+ var top=D.knowledge.filter(function(k){return k.usefulness==='Essential'&&['SOP or checklist','Template','Tool or software','Workflow'].indexOf(k.type)>=0;});
+ h+='<div class="card c6"><div class="ch"><h2>Essential tools and templates</h2>'+src('Knowledge and Resources')+'</div>'+(top.length?top.slice(0,10).map(function(k){return '<div class="kv"><span>'+(k.url?'<a class="link" href="'+esc(k.url)+'" target="_blank" rel="noopener noreferrer">'+esc(k.title)+'</a>':esc(k.title))+'</span><b style="font-weight:500">'+esc(k.type)+'</b></div>';}).join(''):emptyMsg('Mark SOPs, templates and tools as Essential in the library to pin them here.'))+'</div>';
+ return h+'</div>';}
+function view(r){if(r==='dashboard')return viewDashboard();if(r==='financial')return viewFinancial();if(r==='freelance')return viewFreelance();if(r==='goals')return viewGoals();if(r==='business')return viewBusiness();if(r==='vision')return viewVision();if(r==='personal')return viewPersonal();if(r==='learning')return viewLearning();if(r==='ai')return viewAI();return viewResources();}
 
 function render(keepScroll){var y=window.scrollY,r=route();
  document.getElementById('side').innerHTML=sideHTML(r);
@@ -379,16 +446,23 @@ var FORMS={
  project:function(){return {t:'New project',h:fld('name','Project name','text','required maxlength="200"','full')+sel('milestoneId','Milestone',[['','No milestone yet']].concat(D.milestones.filter(function(m){return m.status!=='Done';}).map(function(m){var g=m.goalIds.length&&GO[m.goalIds[0]];return [m.id,(g?g.title+' › ':'')+m.title];})),'full')+sel('status','Status',['Planning','Active'])+sel('area','Life area',AREAS)+fld('deadline','Deadline','date','','full')};},
  idea:function(){return {t:'New idea',h:fld('name','Idea','text','required maxlength="200" placeholder="What could you build?"','full')+sel('model','Business model',['Service','Physical product','Digital product','Subscription','Affiliate or marketplace','Other'])+sel('status','Status',IDEA_ST.slice(0,4))
   +sel('income','Income potential (1 to 5)',SC,'','3')+sel('fi','Fits financial independence (1 to 5)',SC,'','3')+sel('simplicity','Simplicity (1 to 5)',SC,'','3')+sel('lowCost','Low startup cost (1 to 5)',SC,'','3')+sel('lowTime','Low time needed (1 to 5)',SC,'','3')+sel('market','Market opportunity (1 to 5)',SC,'','3')+sel('interest','Personal interest (1 to 5)',SC,'','3')+fld('revenue','Potential monthly revenue (€)','number','min="0" step="10"')};},
+ lifelog:function(){return {t:'Life log',h:fld('entry','One line','text','required maxlength="300" placeholder="What is worth keeping?"','full')+sel('logType','Type',['Gratitude','Reflection','Insight','Milestone','Accomplishment','Lesson learned'])+fld('date','Date','date','value="'+isoToday()+'"')+'<label class="f full">Notes<textarea class="in" name="notes" rows="3" maxlength="1500"></textarea></label>'};},
+ review:function(){var b=base(),mon=new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)),ms=mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0'),f=fin();
+  return {t:'Weekly review',h:sel('reviewType','Type',['Weekly','Monthly','Business monthly'])+fld('start','Period start','date','value="'+ms+'"')+'<label class="f full">Wins<textarea class="in" name="wins" rows="2" maxlength="1500"></textarea></label><label class="f full">What moved me forward<textarea class="in" name="forward" rows="2" maxlength="1500"></textarea></label><label class="f full">What to drop or postpone<textarea class="in" name="drop" rows="2" maxlength="1500"></textarea></label><label class="f full">Top 3 for next week<textarea class="in" name="top3" rows="2" maxlength="1500"></textarea></label>'+sel('energy','Energy (1 to 5)',SC,'','3')+fld('income','Income this month (€, monthly reviews)','number','min="0" step="1" placeholder="'+Math.round(f.inc)+'"')+'<p class="hint full">This month so far: income '+eur(f.inc)+', spent '+eur(f.exp)+'.</p>'};},
+ knowledge:function(pre){var ts=pre==='ai'?['Claude conversation','ChatGPT conversation','AI analysis','Prompt','Workflow','SOP or checklist','Template','Tool or software','Strategy document','Decision','Market research','Experiment']:LEARN_T;
+  return {t:'Add to library',h:fld('title','Name','text','required maxlength="200"','full')+sel('kType','Type',ts)+sel('topic','Topic',['','Business strategy','Marketing','Sales','Shopify','Freelancing','Finance','Productivity','AI','Design','Mindset','Health'].map(function(x){return [x,x||'None'];}))+fld('url','Link (optional)','url','placeholder="https://"','full')+'<label class="f full">Summary<textarea class="in" name="summary" rows="2" maxlength="1900"></textarea></label><label class="f full">Key takeaways<textarea class="in" name="takeaways" rows="2" maxlength="1900"></textarea></label>'+sel('usefulness','Usefulness',['Useful','Essential','Maybe','Archive'])+sel('status','Status',K_ST)};},
+ career:function(){return {t:'Career entry',h:fld('entry','Entry','text','required maxlength="200"','full')+sel('careerType','Type',CAREER_T)+sel('status','Status',['Idea','In progress','Done'])+sel('priority','Priority',['High','Medium','Low'],'','Medium')+fld('date','Date','date','value="'+isoToday()+'"')+fld('link','Link (optional)','url','placeholder="https://"','full')+'<label class="f full">Notes<textarea class="in" name="notes" rows="2" maxlength="1500"></textarea></label>'};},
+ admin:function(){return {t:'Add admin item',h:fld('item','Item','text','required maxlength="200"','full')+sel('adminType','Type',['Renewal or subscription','Document','Shopping list','Useful information'])+sel('category','Category',['Housing','Health','Money and tax','Work and contracts','Travel','Identity and legal','Household','Other'])+fld('cost','Cost (€)','number','min="0" step="0.01"')+fld('date','Renewal or expiry date','date','')+fld('link','Link (optional)','url','placeholder="https://"','full')+'<label class="f full">Notes<textarea class="in" name="notes" rows="2" maxlength="1500" placeholder="No passwords, card or ID numbers"></textarea></label>'};},
  settings:function(){return {t:'Targets',h:fld('incomeTarget','Monthly income target (€)','number','min="0" step="50" value="'+esc(UI.incomeTarget)+'"','full')+fld('profitGoal','Monthly profit goal for ventures (€)','number','min="0" step="50" value="'+esc(UI.profitGoal)+'"','full')+fld('fx','Default USD to EUR rate','number','min="0" step="0.0001" value="'+esc(UI.fx)+'"','full')+'<p class="hint full">Saved on this device.</p>'};}
 };
 var modalKind=null;
-function openModal(kind){if(!D)return;var f=FORMS[kind]();modalKind=kind;
+function openModal(kind,pre){if(!D)return;var f=FORMS[kind](pre);modalKind=kind;
  document.getElementById('modal').innerHTML='<div class="mback" data-act="closeback"><form class="modal" id="mform" role="dialog" aria-modal="true" aria-label="'+f.t+'"><h2>'+f.t+'</h2><div class="fields">'+f.h+'</div><div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn pri">'+(kind==='settings'?'Save':'Save to Notion')+'</button></div></form></div>';
  var first=document.querySelector('#mform input,#mform select');if(first)first.focus();}
 function closeModal(){modalKind=null;document.getElementById('modal').innerHTML='';}
 function submitModal(fd){var v={};fd.forEach(function(val,k){v[k]=String(val).trim();});var k=modalKind;
  if(k==='settings'){UI.incomeTarget=Math.max(0,Number(v.incomeTarget)||0);UI.profitGoal=Math.max(0,Number(v.profitGoal)||0);UI.fx=Math.max(0,Number(v.fx)||0.92);saveUI();closeModal();render(true);toast('Targets saved');return;}
- var map={task:'createTask',tx:'createTx',client:'createClient',project:'createProject',idea:'createIdea'};
+ var map={task:'createTask',tx:'createTx',client:'createClient',project:'createProject',idea:'createIdea',lifelog:'createLifeLog',review:'createReview',knowledge:'createKnowledge',career:'createCareer',admin:'createAdmin'};
  v.type=map[k];if(k==='tx'&&v.currency==='USD'&&v.rate){UI.fx=Number(v.rate)||UI.fx;saveUI();}
  closeModal();act(v,'Saved to Notion');}
 
@@ -396,7 +470,12 @@ function submitModal(fd){var v={};fd.forEach(function(val,k){v[k]=String(val).tr
 document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el)return;var a=el.getAttribute('data-act');
  if(a==='closeback'){if(e.target===el)closeModal();return;}
  if(a==='toggle'){var id=el.getAttribute('data-id'),t=D.tasks.find(function(x){return x.id===id;});if(!t)return;var done=!isDone(t);t.status=done?'Done':'Not Started';render(true);act({type:'toggleTask',id:id,done:done},done?'Done. Saved to Notion':'Reopened in Notion');}
- else if(a==='new'){openModal(el.getAttribute('data-kind'));}
+ else if(a==='new'){openModal(el.getAttribute('data-kind'),el.getAttribute('data-pre'));}
+ else if(a==='habit'){var tl=todayLog(),f=el.getAttribute('data-f'),nm=HAB.find(function(x){return x[0]===f;})[1],nv=!(tl&&tl.habits[nm]);if(tl){tl.habits[nm]=nv;tl.score=null;}render(true);act({type:'daily',id:tl?tl.id:null,date:isoToday(),field:f,value:nv},nv?'Habit ticked':'Habit unticked');}
+ else if(a==='energy'){var tl2=todayLog();act({type:'daily',id:tl2?tl2.id:null,date:isoToday(),field:'energy',value:Number(el.getAttribute('data-v'))},'Energy saved');}
+ else if(a==='maint'){act({type:'maintenanceDone',id:el.getAttribute('data-id'),repeat:Number(el.getAttribute('data-r'))},'Next date set');}
+ else if(a==='gotit'){act({type:'adminGotIt',id:el.getAttribute('data-id'),value:el.getAttribute('data-v')==='1'},'Updated');}
+ else if(a==='kfilter'){kFilter[el.getAttribute('data-w')].t=el.getAttribute('data-t');render(true);}
  else if(a==='settings'){openModal('settings');}
  else if(a==='close'){closeModal();}
  else if(a==='go'){location.hash=el.getAttribute('data-to');}
@@ -408,12 +487,16 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
 });
 document.addEventListener('change',function(e){var el=e.target,a=el.getAttribute&&el.getAttribute('data-act');
  if(a==='cstatus')act({type:'clientStatus',id:el.getAttribute('data-id'),status:el.value},'Client updated');
+ else if(a==='kstatus')act({type:'knowledgeStatus',id:el.getAttribute('data-id'),status:el.value},'Status saved');
+ else if(a==='cstatus2')act({type:'careerStatus',id:el.getAttribute('data-id'),status:el.value},'Career log updated');
+ else if(el.hasAttribute&&el.hasAttribute('data-win')){var tl3=todayLog();if((tl3&&tl3.win||'')!==el.value)act({type:'daily',id:tl3?tl3.id:null,date:isoToday(),field:'win',value:el.value},'Win saved');}
  else if(a==='istatus')act({type:'ideaStatus',id:el.getAttribute('data-id'),status:el.value},'Idea updated');
  else if(el.hasAttribute&&el.hasAttribute('data-planfield')&&D.plan)act({type:'planField',id:D.plan.id,field:el.getAttribute('data-planfield'),value:el.value},'Plan updated');
  else if(el.hasAttribute&&el.hasAttribute('data-plantarget')&&D.plan)act({type:'planTargetDate',id:D.plan.id,value:el.value},'Target date saved');
 });
 document.addEventListener('input',function(e){var el=e.target;if(!el.hasAttribute)return;
  if(el.hasAttribute('data-calc')){UI.calc[el.getAttribute('data-calc')]=Math.max(0,parseFloat(el.value)||0);saveUI();var c=document.getElementById('calcOut');if(c)c.innerHTML=calcOut();}
+ else if(el.hasAttribute('data-ksearch')){var w=el.getAttribute('data-ksearch');kFilter[w].q=el.value;var box=document.getElementById('klist-'+w);if(box)box.innerHTML=kGrid(kList(w).list);}
  else if(el.hasAttribute('data-goal')){UI.profitGoal=Math.max(0,parseFloat(el.value)||0);saveUI();var c2=document.getElementById('calcOut');if(c2)c2.innerHTML=calcOut();}
 });
 document.addEventListener('submit',function(e){if(e.target.id==='mform'){e.preventDefault();submitModal(new FormData(e.target));}else if(e.target.id==='askform'){e.preventDefault();var i=document.getElementById('askin');var q=i.value;i.value='';ask(q);}});
