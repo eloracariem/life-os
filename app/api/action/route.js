@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { DS, W, createPage, updatePage } from '../../../lib/notion';
+import { DS, W, createPage, updatePage, trashPage } from '../../../lib/notion';
+import { SCHEMA } from '../../../lib/schema';
 import { clearCache } from '../../../lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -193,9 +194,57 @@ async function handle(a) {
       const d = new Date(); d.setUTCDate(d.getUTCDate() + Math.round(days));
       return updatePage(pid, { 'Next Due': W.date(d.toISOString().slice(0, 10)) });
     }
+    case 'save': {
+      const sc = SCHEMA[a.entity]; if (!sc) throw bad('Unknown record type');
+      const values = a.values && typeof a.values === 'object' ? a.values : {};
+      const props = buildProps(sc, values);
+      if (a.id) {
+        const pid = id(a.id); if (!pid) throw bad('Unknown record');
+        if (!Object.keys(props).length) return null;
+        return updatePage(pid, props);
+      }
+      const titleField = sc.fields.find((fd) => fd.k === 'title');
+      if (!props[titleField.p]) throw bad(titleField.l + ' is required');
+      return createPage(sc.ds, { ...(sc.fixed || {}), ...props });
+    }
+    case 'createPlan': {
+      return createPage(DS.plan, { Name: W.title('My moving-out plan'), Kind: W.select('Plan') });
+    }
+    case 'delete': {
+      if (!SCHEMA[a.entity]) throw bad('Unknown record type');
+      const pid = id(a.id); if (!pid) throw bad('Unknown record');
+      return trashPage(pid);
+    }
     default:
       throw bad('Unknown action');
   }
+}
+
+// Turn submitted form values into Notion properties, allowing only fields and
+// options defined in lib/schema.js.
+function buildProps(sc, values) {
+  const props = {};
+  for (const fd of sc.fields) {
+    if (!(fd.p in values)) continue;
+    const v = values[fd.p];
+    switch (fd.k) {
+      case 'title': { const t = str(v, 1900); if (t) props[fd.p] = W.title(t); else throw bad(fd.l + ' cannot be empty'); break; }
+      case 'text': props[fd.p] = W.text(str(v, 1900)); break;
+      case 'long': props[fd.p] = W.long(typeof v === 'string' ? v : ''); break;
+      case 'number': props[fd.p] = W.number(n(v)); break;
+      case 'date': props[fd.p] = W.date(isoDate(v)); break;
+      case 'select': props[fd.p] = W.select(fd.o.includes(v) ? v : null); break;
+      case 'status': if (fd.o.includes(v)) props[fd.p] = W.status(v); break;
+      case 'checkbox': props[fd.p] = W.checkbox(v === true || v === 'true' || v === 'on'); break;
+      case 'relation': { const ids = (Array.isArray(v) ? v : [v]).map(id).filter(Boolean); props[fd.p] = W.relation(ids); break; }
+      case 'multi': props[fd.p] = W.multi((Array.isArray(v) ? v : []).filter((x) => fd.o.includes(x))); break;
+      case 'url': props[fd.p] = W.url(httpsUrl(v)); break;
+      case 'email': props[fd.p] = W.email(typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? v.trim() : null); break;
+      case 'image': { const u = typeof v === 'string' && /^https:\/\/\S+$/.test(v.trim()) ? v.trim() : null; props[fd.p] = W.files(u); break; }
+      default: break;
+    }
+  }
+  return props;
 }
 
 function bad(msg) { const e = new Error(msg); e.status = 400; return e; }
