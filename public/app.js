@@ -23,8 +23,9 @@ function isoToday(){var d=base();return d.getFullYear()+'-'+String(d.getMonth()+
 function curKey(){return isoToday().slice(0,7);}
 function monthKeys(n){var o=[],b=base();for(var i=n-1;i>=0;i--){var d=new Date(b.getFullYear(),b.getMonth()-i,1);o.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),l:MS[d.getMonth()]});}return o;}
 function shownDate(v){if(v==null||v==='')return '';return /^\d{4}-\d{2}-\d{2}/.test(String(v))?monthYear(v):String(v);}
-function loadUI(){var d={incomeTarget:3000,profitGoal:1000,fx:0.92,calc:{mode:'store',visitors:4000,conv:2.2,aov:48,units:4,price:450,cogs:45,fees:3.2,ship:0,ads:900,fixed:120,growth:8}};
- try{var s=JSON.parse(localStorage.getItem(UKEY)||'null');if(s){for(var k in s)d[k]=s[k];}}catch(e){}return d;}
+function loadUI(){var d={incomeTarget:3000,profitGoal:1000,fx:0.92,calc:{mode:'store',visitors:4000,conv:2.2,aov:48,units:4,price:450,cProduct:14,cLabel:0.5,cPack:1.5,items:1,fees:3.2,ship:0,ads:900,fixed:120,growth:8}};
+ try{var s=JSON.parse(localStorage.getItem(UKEY)||'null');if(s){for(var k in s)d[k]=s[k];}}catch(e){}
+ if(d.calc.cProduct==null){d.calc.cProduct=14;d.calc.cLabel=0.5;d.calc.cPack=1.5;d.calc.items=1;delete d.calc.cogs;}return d;}
 function saveUI(){try{localStorage.setItem(UKEY,JSON.stringify(UI));}catch(e){}}
 function toast(msg,err){var t=document.getElementById('toast');t.innerHTML='<div class="toast'+(err?' err':'')+'" role="status">'+esc(msg)+'</div>';clearTimeout(toast._t);toast._t=setTimeout(function(){t.innerHTML='';},err?6000:2600);}
 
@@ -114,9 +115,10 @@ function liveIdeas(){return D.ideas.filter(function(i){return i.status!=='Reject
 
 /* ---------- calculator ---------- */
 function calcModel(c){var store=c.mode==='store';var orders=store?c.visitors*c.conv/100:c.units;var aov=store?c.aov:c.price;
- var rev=orders*aov,cogs=rev*c.cogs/100,fees=rev*c.fees/100,ship=store?orders*c.ship:0,net=rev-cogs-fees-ship-c.ads-c.fixed;
- var contrib=aov*(1-c.cogs/100-c.fees/100)-(store?c.ship:0),beO=contrib>0?(c.ads+c.fixed)/contrib:null;
- return {orders:orders,aov:aov,rev:rev,cogs:cogs,fees:fees,ship:ship,net:net,contrib:contrib,beO:beO,margin:rev?net/rev*100:0,roas:c.ads?rev/c.ads:null,cac:(orders&&c.ads)?c.ads/orders:null};}
+ var unit=(c.cProduct||0)+(c.cLabel||0)+(c.cPack||0),perOrder=unit*(store?(c.items||1):1);
+ var rev=orders*aov,cogs=orders*perOrder,fees=rev*c.fees/100,ship=store?orders*c.ship:0,net=rev-cogs-fees-ship-c.ads-c.fixed;
+ var contrib=aov*(1-c.fees/100)-perOrder-(store?c.ship:0),beO=contrib>0?(c.ads+c.fixed)/contrib:null;
+ return {unit:unit,perOrder:perOrder,cogsPct:aov?perOrder/aov*100:0,cProduct:orders*(c.cProduct||0)*(store?(c.items||1):1),cLabel:orders*(c.cLabel||0)*(store?(c.items||1):1),cPack:orders*(c.cPack||0)*(store?(c.items||1):1),orders:orders,aov:aov,rev:rev,cogs:cogs,fees:fees,ship:ship,net:net,contrib:contrib,beO:beO,margin:rev?net/rev*100:0,roas:c.ads?rev/c.ads:null,cac:(orders&&c.ads)?c.ads/orders:null};}
 function calcSeries(c,m){var s=[];for(var i=0;i<12;i++){var o=m.orders*Math.pow(1+c.growth/100,i);s.push({rev:o*m.aov,net:o*m.contrib-c.ads-c.fixed});}return s;}
 function withC(c,patch){var o={},k;for(k in c)o[k]=c[k];for(k in patch)o[k]=patch[k];return o;}
 
@@ -313,17 +315,20 @@ function calcInputs(){var c=UI.calc,store=c.mode==='store';
  var ideas=liveIdeas();
  return '<div class="seg" role="group" aria-label="Business model"><button data-act="cmode" data-m="store" class="'+(store?'on':'')+'">Online store</button><button data-act="cmode" data-m="service" class="'+(!store?'on':'')+'">Service or digital product</button></div>'
   +'<div class="sub" style="margin-top:18px">'+(store?'Traffic and sales':'Sales')+'</div><div class="fields">'+(store?f('visitors','Visitors / month',100)+f('conv','Conversion (%)',.1)+f('aov','Average order (€)',1):f('units','Sales / month',1)+f('price','Price per sale (€)',10))+'</div>'
-  +'<div class="sub">Costs</div><div class="fields">'+f('cogs','Product cost (% of revenue)',1)+f('fees','Fees (% of revenue)',.1)+(store?f('ship','Shipping per order (€)',.5):'')+f('ads','Marketing / month (€)',10)+f('fixed','Fixed costs / month (€)',10)+'</div>'
+  +'<div class="sub">Cost of goods, per '+(store?'item':'sale')+' (€)</div><div class="fields">'+f('cProduct','Product',.01)+f('cLabel','Labels',.01)+f('cPack','Packaging',.01)+(store?f('items','Items per order',1):'')+'</div><p class="hint" id="cogsHint">'+cogsHint()+'</p>'
+  +'<div class="sub">Other costs</div><div class="fields">'+f('fees','Payment and platform fees (% of revenue)',.1)+(store?f('ship','Shipping per order (€)',.5):'')+f('ads','Marketing / month (€)',10)+f('fixed','Fixed costs / month (€)',10)+'</div>'
   +'<div class="sub">Outlook</div><div class="fields">'+f('growth','Monthly growth (%)',1)+'<label class="f">Monthly profit goal (€)<input class="in" type="number" min="0" step="50" data-goal value="'+UI.profitGoal+'"></label></div>'
   +'<div class="sub">Save to an idea</div>'+(ideas.length?'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select class="in" id="applySel" style="max-width:260px" aria-label="Idea to update">'+ideas.map(function(i){return '<option value="'+i.id+'">'+esc(i.name)+'</option>';}).join('')+'</select><button class="btn pri" data-act="apply">Save monthly revenue</button></div><p class="hint">Writes the revenue to the idea\'s Potential Monthly Revenue in Notion.</p>':emptyMsg('Add an idea first, then save the result to it.'))+'<p class="note">'+esc(flash)+'</p>';}
+function cogsHint(){var c=UI.calc,m=calcModel(c),store=c.mode==='store';return 'Cost of goods: '+eur2(m.unit)+' per '+(store?'item':'sale')+(store&&(c.items||1)!==1?', '+eur2(m.perOrder)+' per order':'')+(m.aov?' · '+pc(m.cogsPct)+' of the '+(store?'average order':'price'):'')+'.';}
+function eur2(n){return '€'+(Math.round((Number(n)||0)*100)/100).toFixed(2);}
 function calcOut(){var c=UI.calc,m=calcModel(c),s=calcSeries(c,m),store=c.mode==='store',goal=Number(UI.profitGoal)||0;
- var h='<div class="mini"><div><small>Revenue / month</small><b>'+eur(m.rev)+'</b></div><div><small>Net profit / month</small><b class="'+(m.net<0?'neg':'ok')+'">'+eur(m.net)+'</b></div><div><small>Margin</small><b>'+pc(m.margin)+'</b></div><div><small>'+(store?'Orders':'Sales')+' / month</small><b>'+Math.round(m.orders*10)/10+'</b></div><div><small>Break-even</small><b>'+(m.beO===null?'Never':Math.ceil(m.beO)+(store?' orders':' sales'))+'</b></div><div><small>'+(m.roas!==null?'Return on ads':'Marketing')+'</small><b>'+(m.roas!==null?(Math.round(m.roas*10)/10)+'x':'None')+'</b></div></div>';
+ var h='<div class="mini"><div><small>Revenue / month</small><b>'+eur(m.rev)+'</b></div><div><small>Net profit / month</small><b class="'+(m.net<0?'neg':'ok')+'">'+eur(m.net)+'</b></div><div><small>Margin</small><b>'+pc(m.margin)+'</b></div><div><small>Cost of goods / '+(store?'order':'sale')+'</small><b>'+eur2(m.perOrder)+'</b></div><div><small>'+(store?'Orders':'Sales')+' / month</small><b>'+Math.round(m.orders*10)/10+'</b></div><div><small>Break-even</small><b>'+(m.beO===null?'Never':Math.ceil(m.beO)+(store?' orders':' sales'))+'</b></div><div><small>'+(m.roas!==null?'Return on ads':'Marketing')+'</small><b>'+(m.roas!==null?(Math.round(m.roas*10)/10)+'x':'None')+'</b></div></div>';
  h+='<div class="sub">Twelve months at '+c.growth+'% monthly growth · light bars revenue, solid bars profit</div>'+calcChart(s);
  var hit=-1;for(var i=0;i<12;i++){if(s[i].net>=goal){hit=i;break;}}
  h+='<p class="note">'+(hit===0?'Month 1 already reaches your '+eur(goal)+' profit goal.':hit>0?'Reaches your '+eur(goal)+' monthly profit goal in month '+(hit+1)+'.':'Does not reach your '+eur(goal)+' monthly profit goal within 12 months.')+(m.cac!==null?' Cost to win one '+(store?'order':'sale')+': '+eur(m.cac)+'.':'')+'</p>';
- var base0=m.net,sc=store?[['Conversion +0.5 points',withC(c,{conv:c.conv+.5})],['Average order +10%',withC(c,{aov:c.aov*1.1})],['Marketing -20%',withC(c,{ads:c.ads*.8})]]:[['One more sale a month',withC(c,{units:c.units+1})],['Price +10%',withC(c,{price:c.price*1.1})],['Marketing -20%',withC(c,{ads:c.ads*.8})]];
+ var base0=m.net,sc=store?[['Conversion +0.5 points',withC(c,{conv:c.conv+.5})],['Average order +10%',withC(c,{aov:c.aov*1.1})],['Marketing -20%',withC(c,{ads:c.ads*.8})],['Product cost -10%',withC(c,{cProduct:(c.cProduct||0)*.9})]]:[['One more sale a month',withC(c,{units:c.units+1})],['Price +10%',withC(c,{price:c.price*1.1})],['Marketing -20%',withC(c,{ads:c.ads*.8})],['Cost per sale -10%',withC(c,{cProduct:(c.cProduct||0)*.9})]];
  h+='<div class="sub">What if</div><div class="tw"><table style="min-width:360px"><thead><tr><th>Change</th><th class="r">Net profit</th><th class="r">Difference</th></tr></thead><tbody>'+sc.map(function(x){var n=calcModel(x[1]).net,d=n-base0;return '<tr><td>'+x[0]+'</td><td class="r">'+eur(n)+'</td><td class="r '+(d>=0?'pos':'')+'">'+(d>=0?'+':'')+eur(d)+'</td></tr>';}).join('')+'</tbody></table></div>';
- return h+'<div class="sub">Where each euro goes</div>'+kv('Revenue',eur(m.rev))+kv('Product cost',eur(-m.cogs))+kv('Fees',eur(-m.fees))+(store?kv('Shipping',eur(-m.ship)):'')+kv('Marketing',eur(-c.ads))+kv('Fixed costs',eur(-c.fixed))+kv('Net profit',eur(m.net),'tot');}
+ return h+'<div class="sub">Where each euro goes</div>'+kv('Revenue',eur(m.rev))+kv('Products',eur(-m.cProduct))+kv('Labels',eur(-m.cLabel))+kv('Packaging',eur(-m.cPack))+kv('Fees',eur(-m.fees))+(store?kv('Shipping',eur(-m.ship)):'')+kv('Marketing',eur(-c.ads))+kv('Fixed costs',eur(-c.fixed))+kv('Net profit',eur(m.net),'tot');}
 function viewBusiness(){var ideas=liveIdeas(),pursuing=D.ideas.filter(function(i){return i.status==='Pursuing';}).length,best=ideas[0];
  var h='<div class="page-h"><div><div class="eyebrow">Build and grow</div><h1>Business & Ideas</h1><p>Every idea scored by your Notion formula, and a calculator to test the numbers before you spend a euro or an evening.</p></div><div class="acts"><button class="btn pri" data-act="new" data-kind="idea">'+icon('plus')+'New idea</button></div></div>';
  h+='<div class="kpis">'+kpi('bulb','Live ideas',String(ideas.length),D.ideas.length-ideas.length+' rejected','mut')+kpi('bolt','Pursuing now',String(pursuing),pursuing>1?'Focus guard: finish one first':pursuing===1?'One at a time':'None in progress',pursuing>1?'warn':'')+kpi('target','Best score',best?String(ideaScore(best)):'-',best?esc(best.name):'','mut')+kpi('euro','Profit goal',eur(UI.profitGoal),'per month, from ventures','mut')+'</div>';
@@ -568,7 +573,7 @@ document.addEventListener('change',function(e){var el=e.target,a=el.getAttribute
  else if(el.hasAttribute&&el.hasAttribute('data-plantarget')&&D.plan)act({type:'planTargetDate',id:D.plan.id,value:el.value},'Target date saved');
 });
 document.addEventListener('input',function(e){var el=e.target;if(!el.hasAttribute)return;
- if(el.hasAttribute('data-calc')){UI.calc[el.getAttribute('data-calc')]=Math.max(0,parseFloat(el.value)||0);saveUI();var c=document.getElementById('calcOut');if(c)c.innerHTML=calcOut();}
+ if(el.hasAttribute('data-calc')){UI.calc[el.getAttribute('data-calc')]=Math.max(0,parseFloat(el.value)||0);saveUI();var c=document.getElementById('calcOut');if(c)c.innerHTML=calcOut();var ch=document.getElementById('cogsHint');if(ch)ch.textContent=cogsHint();}
  else if(el.hasAttribute('data-ksearch')){var w=el.getAttribute('data-ksearch');kFilter[w].q=el.value;var box=document.getElementById('klist-'+w);if(box)box.innerHTML=kGrid(kList(w).list);}
  else if(el.hasAttribute('data-goal')){UI.profitGoal=Math.max(0,parseFloat(el.value)||0);saveUI();var c2=document.getElementById('calcOut');if(c2)c2.innerHTML=calcOut();}
 });
