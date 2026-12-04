@@ -10,6 +10,8 @@ const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : 
 const n = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
 const oneOf = (v, list) => (list.includes(v) ? v : null);
 const today = () => new Date().toISOString().slice(0, 10);
+// Date with a time and UTC offset, as the browser sends it (2026-12-05T14:30:00+01:00).
+const isoWhen = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/.test(v) ? v : null);
 const isoDate = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 const TX_TYPES = ['Income', 'Expense', 'Savings Deposit', 'Savings Withdrawal'];
@@ -233,6 +235,7 @@ function buildProps(sc, values) {
       case 'long': props[fd.p] = W.long(typeof v === 'string' ? v : ''); break;
       case 'number': props[fd.p] = W.number(n(v)); break;
       case 'date': props[fd.p] = W.date(isoDate(v)); break;
+      case 'when': { const o = v && typeof v === 'object' ? v : {}; const st = isoWhen(o.start); const en = st ? isoWhen(o.end) : null; props[fd.p] = W.when(st, en && new Date(en) > new Date(st) ? en : null); break; }
       case 'select': props[fd.p] = W.select(fd.o.includes(v) ? v : null); break;
       case 'status': if (fd.o.includes(v)) props[fd.p] = W.status(v); break;
       case 'checkbox': props[fd.p] = W.checkbox(v === true || v === 'true' || v === 'on'); break;

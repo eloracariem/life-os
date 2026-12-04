@@ -21,6 +21,9 @@ The integration must have access to the **System Databases** page in Notion (•
 ## Businesses and ideas
 Tasks, projects, goals, milestones and transactions each have a **Business** and a **Business Idea** link. Business & Ideas shows every business that is Active or in Validation, and every idea that is Testing or Pursuing, with what is linked to it. A milestone with a **Revenue Target (EUR)** is a revenue milestone: *Monthly revenue* compares this month's linked income, *Total revenue* compares all linked income (the Revenue roll-up in Notion).
 
+## Appointments
+Meetings and appointments live in the Notion database "Appointments" (under System Databases). Each one has a start time, an optional end time, Personal or Business, a kind, who it is with, where, a call link, and an optional link to a business or idea. They are separate from tasks. The Overview shows the next two weeks, Personal Life shows personal ones, and Business & Ideas shows business meetings. The assistant reads out today's appointments with their times in the morning briefing.
+
 ## Assistant hologram and voice
 The Overview assistant reads out a greeting with your tasks and deadlines. It speaks with the browser's built-in voice, choosing a British female voice where the device has one (Microsoft Sonia or Libby in Edge, Google UK English Female in Chrome, Serena or Kate on Apple devices). Browsers only allow speech after a tap or click, so the morning greeting plays on your first tap of the day. The hologram image is `public/hologram.png`: a portrait on a black background works best. Without it, the orb shows instead.
 

@@ -20,6 +20,12 @@ function daysTo(iso){var t=parseD(iso);return t?Math.round((t-base())/864e5):nul
 function fmtDay(iso){var d=parseD(iso);return d?d.toLocaleDateString('en-GB',{weekday:'short'})+' '+d.getDate()+' '+MS[d.getMonth()]:'';}
 function monthYear(iso){var d=parseD(iso);return d?MS[d.getMonth()]+' '+d.getFullYear():String(iso||'');}
 function isoToday(){var d=base();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function p2(n){return String(n).padStart(2,'0');}
+function localInput(iso){if(!iso)return '';if(!/T/.test(iso))return String(iso).slice(0,10)+'T09:00';var d=new Date(iso);if(isNaN(d))return '';return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());}
+function withOffset(local){if(!local)return '';var d=new Date(local);if(isNaN(d))return '';var o=-d.getTimezoneOffset(),a=Math.abs(o);return local.slice(0,16)+':00'+(o<0?'-':'+')+p2(Math.floor(a/60))+':'+p2(a%60);}
+function hm(iso){if(!iso||!/T/.test(iso))return '';var d=new Date(iso);return p2(d.getHours())+':'+p2(d.getMinutes());}
+function localDay(iso){if(!iso)return '';if(!/T/.test(iso))return String(iso).slice(0,10);var d=new Date(iso);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function timeSaid(iso){var d=new Date(iso),h=d.getHours(),m=d.getMinutes(),ap=h<12?'a.m.':'p.m.';h=h%12||12;return h+(m?':'+p2(m):'')+' '+ap;}
 function curKey(){return isoToday().slice(0,7);}
 function monthKeys(n){var o=[],b=base();for(var i=n-1;i>=0;i--){var d=new Date(b.getFullYear(),b.getMonth()-i,1);o.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),l:MS[d.getMonth()]});}return o;}
 function shownDate(v){if(v==null||v==='')return '';return /^\d{4}-\d{2}-\d{2}/.test(String(v))?monthYear(v):String(v);}
@@ -263,13 +269,16 @@ function briefing(){var hr=new Date().getHours(),greet=hr<12?'Good morning':hr<1
  var list=open.filter(function(x){return (x.d!==null&&x.d<=7)||x.t.top3;}).slice(0,7);
  var now=new Date(),day=now.toLocaleDateString('en-GB',{weekday:'long'})+' the '+now.getDate()+ordinal(now.getDate())+' of '+now.toLocaleDateString('en-GB',{month:'long'});
  var say=greet+', Carole. Today is '+day+'. ';
+ var td=isoToday(),ap=(D.appts||[]).filter(function(a){return localDay(a.start)===td&&(!a.timed||new Date(a.end||a.start).getTime()>=Date.now());});
+ if(ap.length){say+='You have '+ap.length+' appointment'+(ap.length>1?'s':'')+' today. ';ap.forEach(function(a){say+=(a.timed?'At '+timeSaid(a.start)+', ':'')+a.title.replace(/[.!?]+$/,'')+(a.with?' with '+a.with:'')+(a.type==='Business'?', for business':'')+'. ';});}
  if(list.length){say+='You have '+list.length+' task'+(list.length>1?'s':'')+' coming up. ';list.forEach(function(x){say+=x.t.title.replace(/[.!?]+$/,'')+', '+whenSaid(x.d,x.t.due)+'. ';});}
  else say+=open.length?'Nothing is due this week. Your next open task is '+open[0].t.title+'. ':'Your task list is clear. ';
  if(od.length)say+='Heads up: '+od.length+' task'+(od.length>1?'s are':' is')+' overdue. ';
  var cv=currentVenture();if(cv){var vr=cv.rev.find(function(x){return x.m.status!=='Done';});say+='Your business in progress is '+cv.name+'. ';if(vr)say+='You are at '+euroSaid(vr.cur)+' of your '+euroSaid(vr.m.revTarget)+' milestone. ';}
  say+='Let\'s make it a beautiful day.';
- var html=list.length?'<ul class="tl">'+list.map(function(x){return '<li><b>'+ed('task',x.t.id,x.t.title)+'</b>'+dueChip(x.d)+'</li>';}).join('')+'</ul>':emptyMsg(open.length?'Nothing due this week. Next up: '+esc(open[0].t.title)+'.':'Your task list is clear.');
- var sub=list.length?list.length+' task'+(list.length>1?'s':'')+' on your radar'+(od.length?', '+od.length+' overdue':''):'A calm day ahead';
+ var apH=ap.length?'<ul class="tl ap">'+ap.map(function(a){return '<li><b>'+ed('appt',a.id,a.title)+'</b><span class="chip '+(a.type==='Business'?'biz':'pers')+'">'+(a.timed?hm(a.start):'Today')+'</span></li>';}).join('')+'</ul>':'';
+ var html=apH+(list.length?'<ul class="tl">'+list.map(function(x){return '<li><b>'+ed('task',x.t.id,x.t.title)+'</b>'+dueChip(x.d)+'</li>';}).join('')+'</ul>':emptyMsg(open.length?'Nothing due this week. Next up: '+esc(open[0].t.title)+'.':'Your task list is clear.'));
+ var sub=(ap.length?ap.length+' appointment'+(ap.length>1?'s':'')+' today · ':'')+(list.length?list.length+' task'+(list.length>1?'s':'')+' on your radar'+(od.length?', '+od.length+' overdue':''):'A calm day ahead');
  return {greet:greet,sub:sub,html:html,say:say};}
 var HOLO_OK=false,speaking=false,VOICE=null,BKEY='lifeos-briefed',briefPending=true;
 function holoCard(){var b=briefing(),on=UI.voice!==false;
@@ -311,6 +320,13 @@ function comingUp(){var o=[];
  (D.lifestyle||[]).forEach(function(x){if(x.type==='Maintenance'&&x.nextDue){var d=daysTo(x.nextDue);if(d!==null&&d>=-3&&d<=7)o.push({d:d,iso:x.nextDue,t:x.item,k:'Self-care'});}});
  return o.sort(function(a,b){return a.d-b.d;}).slice(0,6);}
 
+/* ---------- appointments ---------- */
+function upcomingAppts(type,days){var now=Date.now(),lim=now+(days||14)*864e5;return (D.appts||[]).filter(function(a){var st=new Date(a.timed?a.start:a.start+'T23:59'),en=a.end?new Date(a.end):st;return en.getTime()>=now-36e5&&st.getTime()<=lim&&(!type||a.type===type);});}
+function apptWhen(a){var t=a.timed?hm(a.start)+(a.end&&localDay(a.end)===localDay(a.start)?' to '+hm(a.end):''):'All day';var d=daysTo(localDay(a.start));return (d===0?'Today':d===1?'Tomorrow':fmtDay(localDay(a.start)))+' · '+t;}
+function apptRow(a){var day=parseD(localDay(a.start)),biz=a.type==='Business',v=biz&&((a.businessIds[0]&&BZ[a.businessIds[0]])||(a.ideaIds[0]&&IDX[a.ideaIds[0]]));
+ return '<div class="row appt'+(biz?' biz':' pers')+'"><div class="datebox"><b>'+day.getDate()+'</b><span>'+MS[day.getMonth()]+'</span></div><div class="t"><b>'+ed('appt',a.id,a.title)+lk(a.link)+'</b><small>'+esc([apptWhen(a),a.with?'with '+a.with:'',a.location,v?v.name:''].filter(Boolean).join(' · '))+'</small></div><span class="chip '+(biz?'biz':'pers')+'">'+(biz?'Business':'Personal')+'</span></div>';}
+function apptCard(type,cls,title){var L=upcomingAppts(type,type?30:14).slice(0,type?8:6);
+ return '<div class="card '+(cls||'')+'"><div class="ch"><h2>'+title+'</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="appt"'+(type?' data-pre="'+type+'"':'')+'>'+icon('plus')+'New</button></div>'+(L.length?'<div class="rows">'+L.map(apptRow).join('')+'</div>':emptyMsg(type==='Business'?'No business meetings booked in the next 30 days.':type==='Personal'?'No personal appointments in the next 30 days.':'Nothing booked for the next two weeks.'))+'</div>';}
 function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
  var h='<div class="page-h"><div><div class="eyebrow">Command centre</div><h1>Overview</h1><p>Everything that moves your four priorities, in one place.</p></div></div><div style="margin-top:18px">'+priorityStrip()+'</div><div class="trio">';
  h+='<div class="colm"><div class="card"><div class="ch"><h2>Quick actions</h2></div><div class="qa">'
@@ -319,7 +335,7 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
   +'<button data-act="new" data-kind="client"><span class="ico">'+icon('users')+'</span>Client</button>'
   +'<button data-act="new" data-kind="project"><span class="ico">'+icon('folder')+'</span>Project</button>'
   +'<button data-act="new" data-kind="idea"><span class="ico">'+icon('bulb')+'</span>Idea</button>'
-  +'<button data-act="go" data-to="business"><span class="ico">'+icon('calc')+'</span>Calculator</button></div></div>'
+  +'<button data-act="new" data-kind="appt"><span class="ico">'+icon('cal')+'</span>Appointment</button></div></div>'
   +'<div class="card"><div class="ch"><h2>Smart shortcuts</h2></div><div class="sc">'
   +'<button data-act="speak"><span class="ico">'+icon('cal')+'</span><span><b>Plan my day</b><small>Hear your tasks and deadlines</small></span>'+icon('chev','ch2')+'</button>'
   +'<button data-act="new" data-kind="review"><span class="ico">'+icon('check')+'</span><span><b>Weekly review</b><small>Wins, gaps, next week</small></span>'+icon('chev','ch2')+'</button>'
@@ -328,7 +344,7 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
   +'<div class="card"><div class="ch"><h2>Goals</h2>'+src('Goals')+'</div>'+(topGoals().length?'<div class="rings">'+topGoals().map(function(g){return '<figure>'+ring(goalPct(g),78)+'<figcaption>'+esc(g.title)+'</figcaption></figure>';}).join('')+'</div>':emptyMsg('No active goals yet. Add them on Goals & Projects.'))+'</div></div>';
  h+='<div class="colm mid">'+holoCard()+'</div>';
  var cu=comingUp();
- h+='<div class="colm"><div class="card"><div class="ch"><h2>Today\'s focus</h2>'+src('Tasks')+'</div><div class="rows">'+(open.slice(0,6).map(function(x){return taskRow(x.t,true);}).join('')||emptyMsg('All clear. Add a task to plan your next move.'))+'</div></div>'
+ h+='<div class="colm">'+apptCard('','','Appointments')+'<div class="card"><div class="ch"><h2>Today\'s focus</h2>'+src('Tasks')+'</div><div class="rows">'+(open.slice(0,6).map(function(x){return taskRow(x.t,true);}).join('')||emptyMsg('All clear. Add a task to plan your next move.'))+'</div></div>'
   +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Goals · Admin')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+esc(e.t)+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
   +'<div class="card"><div class="ch"><h2>Moving out</h2>'+src('Moving-Out Plan')+'</div>'+(pr===null?emptyMsg('Add your rent, costs and fund to the Moving-Out Plan to see progress here.'):'<div class="big">'+pc(pr)+'</div><div class="bar" style="margin:12px 0 12px"><i style="width:'+clamp(pr,0,100)+'%"></i></div>'+kv('Saved so far',eur(pl.saved))+kv('Still to go',eur(pl.remaining))+kv('Ready by',esc(shownDate(pl.projected)||'-')))+'</div></div></div>';
  var act=D.projects.filter(function(p){return p.status!=='Done';}).sort(function(a,b){var o={Active:0,Blocked:1,Planning:2};return (o[a.status]??3)-(o[b.status]??3);}).slice(0,7);
@@ -414,7 +430,7 @@ function calcOut(){var c=UI.calc,m=calcModel(c),s=calcSeries(c,m),store=c.mode==
 function viewBusiness(){var ideas=liveIdeas(),pursuing=D.ideas.filter(function(i){return i.status==='Pursuing';}).length,best=ideas[0];
  var h='<div class="page-h"><div><div class="eyebrow">Build and grow</div><h1>Business & Ideas</h1><p>Every idea scored by your Notion formula, and a calculator to test the numbers before you spend a euro or an evening.</p></div><div class="acts"><button class="btn" data-act="new" data-kind="business">'+icon('plus')+'New business</button><button class="btn pri" data-act="new" data-kind="idea">'+icon('plus')+'New idea</button></div></div>';
  h+='<div class="kpis">'+kpi('bulb','Live ideas',String(ideas.length),D.ideas.length-ideas.length+' rejected','mut')+kpi('bolt','Pursuing now',String(pursuing),pursuing>1?'Focus guard: finish one first':pursuing===1?'One at a time':'None in progress',pursuing>1?'warn':'')+kpi('target','Best score',best?String(ideaScore(best)):'-',best?esc(best.name):'','mut')+kpi('euro','Profit goal',eur(UI.profitGoal),'per month, from ventures','mut')+'</div>';
- h+='<div class="g">'+venturesSection()+'<div class="card c12"><div class="ch"><h2>Idea pipeline</h2>'+src('Business Ideas')+'</div>'+(ideas.length?'<div class="board">'+ideas.map(function(i){var s=ideaScore(i),v=verdictOf(i);
+ h+='<div class="g">'+venturesSection()+apptCard('Business','c12','Business meetings')+'<div class="card c12"><div class="ch"><h2>Idea pipeline</h2>'+src('Business Ideas')+'</div>'+(ideas.length?'<div class="board">'+ideas.map(function(i){var s=ideaScore(i),v=verdictOf(i);
   return '<div class="cc idea"><div class="top2"><b class="nm">'+ed('idea',i.id,i.name)+'</b>'+ring(s,56)+'</div>'+ideaExtra(i)+'<div>'+(i.model?'<span class="chip">'+esc(i.model)+'</span> ':'')+'<span class="chip '+v[1]+'">'+esc(v[0])+'</span>'+(i.risk&&i.risk!==false?' <span class="chip warn">'+esc(i.risk===true?'Distraction risk':i.risk)+'</span>':'')+'</div>'
    +'<small>Potential revenue</small><b class="num" style="font:600 20px/1 var(--head)">'+(i.revenue!=null?eur(i.revenue)+' <span style="font:500 12px var(--body);color:var(--muted)">/ month</span>':'<span style="font:500 13px var(--body);color:var(--muted)">Not estimated yet</span>')+'</b>'
    +(i.hours!=null?'<small>'+i.hours+' h / week needed</small>':'')+(i.nextAction?'<small>Next: '+esc(i.nextAction)+'</small>':'')
@@ -451,6 +467,7 @@ function viewPersonal(){var t=todayLog(),days=last14(),logged=days.filter(functi
  var wish=D.lifestyle.filter(function(x){return x.type==='Wishlist'&&(x.status==='Want'||x.status==='Idea');});
  h+='<div class="card c6"><div class="ch"><h2>Self-care and upkeep</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="lifestyle" data-pre="Maintenance">'+icon('plus')+'New</button></div>'+(due.length?'<div class="rows">'+due.map(function(o){return '<div class="row"><div class="t"><b>'+ed('lifestyle',o.x.id,o.x.item)+'</b><small>'+esc(o.x.category||'')+(o.x.repeat?' · every '+o.x.repeat+' days':'')+'</small></div>'+dueChip(o.d)+(o.x.repeat?'<button class="btn" style="padding:5px 11px" data-act="maint" data-id="'+o.x.id+'" data-r="'+o.x.repeat+'">Done</button>':'')+'</div>';}).join('')+'</div>':emptyMsg('Add upkeep like a hair trim or skincare refill, with a next date and how often it repeats.'))+'</div>';
  h+='<div class="card c6"><div class="ch"><h2>Wishlist</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="lifestyle" data-pre="Wishlist">'+icon('plus')+'New</button></div>'+(wish.length?wish.slice(0,8).map(function(x){return '<div class="kv"><span>'+ed('lifestyle',x.id,x.item)+lk(x.link)+'</span><b>'+(x.price!=null?eur(x.price):'')+'</b></div>';}).join('')+kv('Total','<span>'+eur(sum(wish.map(function(x){return x.price||0;})))+'</span>','tot'):emptyMsg('Nothing on the wishlist.'))+'</div>';
+ h+=apptCard('Personal','c6','Personal appointments');
  h+=bucketCard();
  var rv=D.reviews.slice(0,4);
  h+='<div class="card c12"><div class="ch"><h2>Reviews</h2>'+src('Reviews')+'</div>'+(rv.length?'<div class="board">'+rv.map(function(r){return '<div class="cc"><b>'+ed('review',r.id,(r.type||'Review')+' · '+fmtDay(r.start))+'</b>'+(r.wins?'<small><b style="font-size:12px">Wins:</b> '+esc(r.wins)+'</small>':'')+(r.top3?'<small><b style="font-size:12px">Next:</b> '+esc(r.top3)+'</small>':'')+(r.energy?'<small>Energy '+r.energy+' / 5</small>':'')+'</div>';}).join('')+'</div>':emptyMsg('No reviews yet. Five minutes on Sunday: start one with Weekly review.'))+'</div>';
@@ -555,6 +572,7 @@ function fieldHTML(fd,i,v){var nm='x'+i,lab=esc(fd.l);
   case 'long':return '<label class="f full">'+lab+'<textarea class="in" name="'+nm+'" rows="'+(String(v||'').length>300?6:3)+'" maxlength="19000">'+esc(v||'')+'</textarea></label>';
   case 'number':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="number" step="any" inputmode="decimal" value="'+(v===''||v==null?'':esc(v))+'"></label>';
   case 'date':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="date" value="'+esc(String(v||'').slice(0,10))+'"></label>';
+  case 'when':v=v||{};return '<label class="f">Starts<input class="in" name="'+nm+'" type="datetime-local" required value="'+esc(localInput(v.start))+'"></label><label class="f">Ends (optional)<input class="in" name="'+nm+'e" type="datetime-local" value="'+esc(v.end?localInput(v.end):'')+'"></label>';
   case 'url':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="url" placeholder="https://" value="'+esc(v||'')+'"></label>';
   case 'email':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="email" value="'+esc(v||'')+'"></label>';
   case 'image':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="url" placeholder="https://" value="'+esc(v||'')+'">'+(/^https:\/\//.test(v||'')?'<img class="imgprev" src="'+esc(v)+'" alt="">':'')+'</label>';
@@ -572,6 +590,9 @@ function readEditor(form){var sc=D.schema[EDIT.e],out={},creating=!EDIT.id;
  sc.fields.forEach(function(fd,i){var nm='x'+i,v;
   if(fd.k==='checkbox'){var c=form.querySelector('[name="'+nm+'"]');v=!!(c&&c.checked);}
   else if(fd.k==='multi'){v=Array.prototype.slice.call(form.querySelectorAll('[name="'+nm+'"]:checked')).map(function(x){return x.value;});}
+  else if(fd.k==='when'){var e1=form.elements[nm],e2=form.elements[nm+'e'],a1=e1?e1.value:'',a2=e2?e2.value:'';v={start:withOffset(a1),end:a2&&a2>a1?withOffset(a2):''};
+   var ow=EDIT.orig[fd.p]||{};if(creating){if(v.start)out[fd.p]=v;return;}
+   if(localInput(ow.start)!==a1||(ow.end?localInput(ow.end):'')!==(v.end?a2:''))out[fd.p]=v;return;}
   else{var el=form.elements[nm];v=el?String(el.value):'';if(fd.k!=='long')v=v.trim();}
   if(fd.k==='relation')v=v?[v]:[];
   var o=EDIT.orig[fd.p];
@@ -592,7 +613,9 @@ function ideaExtra(i){var r=D.records[i.id],f=r?r.f:{},h='';
  if(more.length)h+='<small>Has notes: '+more.map(function(k){return k==='Market Research'?'business analysis':k.toLowerCase();}).join(', ')+'</small>';
  return h;}
 function monday(){var b=base(),m=new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7));return m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0')+'-'+String(m.getDate()).padStart(2,'0');}
+function nextHour(){var d=new Date();d.setMinutes(0,0,0);d.setHours(d.getHours()+1);return withOffset(localInput(d.toISOString()));}
 function newDefaults(k,pre){var t=isoToday();switch(k){
+ case 'appt':return {Type:pre||'Personal',Kind:pre==='Business'?'Meeting':'Appointment',When:{start:nextHour(),end:''}};
  case 'task':return {Status:'Not Started',Priority:'Medium'};
  case 'tx':return {Type:'Income',Date:t,Currency:'EUR','Rate to EUR':UI.fx,Category:'Freelance',Scope:'Business'};
  case 'client':return {Status:'Lead',Currency:'EUR'};

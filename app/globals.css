@@ -147,6 +147,11 @@ button{cursor:pointer}
 .chip.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
 .chip.good{background:var(--good-bg);color:var(--good);border-color:transparent}
 .chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.chip.pers{background:rgba(214,92,150,.13);color:#b0427a;border-color:transparent}
+.chip.biz{background:rgba(70,110,220,.13);color:#3557b8;border-color:transparent}
+[data-theme="dark"] .chip.pers{color:#f0a3c8}[data-theme="dark"] .chip.biz{color:#a9bcf5}
+.row.appt.pers .datebox span{color:#b0427a}.row.appt.biz .datebox span{color:#3557b8}
+.tl.ap{margin-bottom:8px}
 .datebox{width:44px;flex:none;text-align:center;border-radius:12px;background:var(--inset);border:1px solid var(--line);padding:5px 0 6px;line-height:1}
 .datebox b{display:block;font:600 17px/1 var(--head)}
 .datebox span{font:600 9px/1 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
