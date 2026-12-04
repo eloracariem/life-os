@@ -3,7 +3,7 @@
 Carole's personal and business command centre. Notion is the database; this app is the front end.
 
 ## How it works
-- `app/api/data` reads the Notion databases (goals, milestones, projects, tasks, clients, funds, transactions of the last 6 months, moving-out plan, business ideas, vision board).
+- `app/api/data` reads the Notion databases (goals, milestones, projects, tasks, clients, funds, transactions of the last 6 months, moving-out plan, businesses, business ideas, bucket list, vision board).
 - `app/api/action` writes back: tick tasks, add tasks, transactions, clients, projects and ideas, change client and idea status, edit the moving-out plan, save calculator revenue to an idea.
 - Progress, EUR amounts, scores and the moving-out results are Notion formulas. The app shows them; it does not recalculate them.
 - `public/app.js` is the interface. `middleware.js` puts everything behind one password.
@@ -18,8 +18,14 @@ Carole's personal and business command centre. Notion is the database; this app 
 
 The integration must have access to the **System Databases** page in Notion (••• → Connections → Life OS).
 
+## Businesses and ideas
+Tasks, projects, goals, milestones and transactions each have a **Business** and a **Business Idea** link. Business & Ideas shows every business that is Active or in Validation, and every idea that is Testing or Pursuing, with what is linked to it. A milestone with a **Revenue Target (EUR)** is a revenue milestone: *Monthly revenue* compares this month's linked income, *Total revenue* compares all linked income (the Revenue roll-up in Notion).
+
+## Assistant hologram and voice
+The Overview assistant reads out a greeting with your tasks and deadlines. It speaks with the browser's built-in voice, choosing a British female voice where the device has one (Microsoft Sonia or Libby in Edge, Google UK English Female in Chrome, Serena or Kate on Apple devices). Browsers only allow speech after a tap or click, so the morning greeting plays on your first tap of the day. The hologram image is `public/hologram.png`: a portrait on a black background works best. Without it, the orb shows instead.
+
 ## Kept on the device, not in Notion
-Monthly income target, venture profit goal, default USD rate, calculator inputs and light/dark choice.
+Monthly income target, venture profit goal, default USD rate, calculator inputs, morning voice on or off and light/dark choice.
 
 ## Local development
 ```
