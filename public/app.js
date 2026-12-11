@@ -109,12 +109,23 @@ function incomeSeries(){return monthKeys(6).map(function(m){return Math.round(su
 function incomeSources(){var o={};monthTx(curKey()).forEach(function(t){var v=txInc(t);if(!v)return;var c=t.clientIds.length&&CL[t.clientIds[0]];var k=c?c.name:(t.category||'Other');o[k]=(o[k]||0)+v;});
  return Object.keys(o).map(function(k){return {k:k,v:o[k]};}).sort(function(a,b){return b.v-a.v;});}
 function activeClients(){return D.clients.filter(function(c){return c.status==='Active';});}
-function hourlyRate(){var h=0,v=0;D.tx.forEach(function(t){if(t.hours&&txInc(t)){h+=t.hours;v+=txInc(t);}});if(h)return v/h;
- var r=activeClients().map(function(c){return c.avgRate||((c.rate||0)*(c.currency==='EUR'||!c.rateToEur?1:c.rateToEur));}).filter(function(x){return x>0;});return r.length?avg(r):0;}
+// What actually reaches you per hour, in EUR: rate, minus the platform fee and the VAT charged on that fee, converted.
+function fxOf(c){return c.currency==='EUR'||!c.rateToEur?1:c.rateToEur;}
+function feeCut(c){return (c.fee||0)/100*(1+(c.feeVat||0)/100);}
+function netRate(c){return c.rate?c.rate*(1-feeCut(c))*fxOf(c):0;}
+function cExpected(c){var n=netRate(c);return n&&c.hoursPerWeek?n*c.hoursPerWeek*52/12:(c.expected||0);}
+function rateNote(c){var cur=c.currency==='USD'?'$':'€',parts=[cur+c.rate+'/h'];if(c.fee)parts.push('minus '+c.fee+'% fee'+(c.feeVat?' and '+c.feeVat+'% VAT on it':''));if(fxOf(c)!==1)parts.push('in euros');return parts.join(', ');}
+function hourlyRate(){var r=activeClients().map(netRate).filter(function(x){return x>0;});if(r.length)return avg(r);
+ var h=0,v=0;D.tx.forEach(function(t){if(t.hours&&txInc(t)){h+=t.hours;v+=txInc(t);}});if(h)return v/h;
+ r=activeClients().map(function(c){return c.avgRate||0;}).filter(function(x){return x>0;});return r.length?avg(r):0;}
+function loggedRate(){var h=0,v=0;D.tx.forEach(function(t){if(t.hours&&txInc(t)&&t.category==='Freelance'){h+=t.hours;v+=txInc(t);}});return h?v/h:null;}
+function rateExplain(r){var cs=activeClients().filter(function(c){return netRate(c)>0;}),o='';if(cs.length===1)o+='<p class="crumb" style="margin-top:8px">'+esc(rateNote(cs[0]))+' = '+eur2(r)+'/h.</p>';
+ var lr=loggedRate();if(r&&lr&&Math.abs(lr-r)/r>0.08)o+='<p class="crumb">Your logged payments work out at '+eur2(lr)+'/h. If that looks low, check the hours on those income entries.</p>';return o;}
+function eur2(n){return '€'+(Number(n)||0).toFixed(2);}
 function incomeStats(){var f=fin(),b=base(),day=b.getDate(),dim=new Date(b.getFullYear(),b.getMonth()+1,0).getDate(),T=Number(UI.incomeTarget)||0;
  var proj=day>=3?f.inc/day*dim:f.inc,gap=Math.max(0,T-f.inc),wl=Math.max(1,Math.ceil((dim-day)/7)),ser=incomeSeries(),prev=ser[ser.length-2],rate=hourlyRate();
  var pl=D.plan,need=pl&&pl.reqIncome?pl.reqIncome:null;
- return {f:f,day:day,dim:dim,proj:proj,gap:gap,wl:wl,perWeek:gap/wl,prev:prev,delta:prev?(f.inc-prev)/prev*100:null,rate:rate,hoursNeeded:rate?gap/rate:null,pct:T?f.inc/T*100:0,onPace:T?proj>=T:true,cover:need?f.inc/need*100:null,expected:sum(activeClients().map(function(c){return c.expected||0;}))};}
+ return {f:f,day:day,dim:dim,proj:proj,gap:gap,wl:wl,perWeek:gap/wl,prev:prev,delta:prev?(f.inc-prev)/prev*100:null,rate:rate,hoursNeeded:rate?gap/rate:null,pct:T?f.inc/T*100:0,onPace:T?proj>=T:true,cover:need?f.inc/need*100:null,expected:sum(activeClients().map(cExpected))};}
 function planReady(){var p=D.plan;if(!p||!p.total)return null;return p.progress!=null?p.progress:(p.saved||0)/p.total*100;}
 function goalPct(g){return g.type==='Annual'?(g.progress||g.subProgress||0):(g.progress||0);}
 function topGoals(){var a=D.goals.filter(function(g){return g.type==='Annual'&&g.status!=='Achieved';});if(!a.length)a=D.goals.filter(function(g){return g.status==='Active';});return a.slice(0,4);}
@@ -209,7 +220,7 @@ function incomeCommand(){var st=incomeStats(),s2=incomeSources(),T=Number(UI.inc
   +(st.cover!==null?'<div class="l" style="margin-top:6px"><span>Covers the income your move needs</span><b>'+pc(st.cover)+'</b></div><div class="bar"><i style="width:'+clamp(st.cover,0,100)+'%"></i></div>':'<p class="hint">Fill in the Moving-Out Plan to see how much of the income your move needs you already earn.</p>')+'</div></div>';
  h+='<div><div class="sub">Last six months'+(st.delta!==null&&isFinite(st.delta)?' <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)"> · '+(st.delta>=0?'up ':'down ')+Math.abs(Math.round(st.delta))+'% on last month</span>':'')+'</div>'+barChart(incomeSeries(),monthKeys(6).map(function(m){return m.l;}),T,avg(incomeSeries().slice(0,5).filter(function(x){return x>0;})))+'</div>';
  h+='<div><div class="sub">Where it comes from</div>'+(parts.length?'<div class="donut">'+donut(parts,eur(st.f.inc),'this month')+'<div class="legend">'+s2.slice(0,5).map(function(s,i){return '<div><i style="background:'+PAL[i%PAL.length]+'"></i>'+esc(s.k)+'<b>'+eur(s.v)+'</b></div>';}).join('')+'</div></div>':emptyMsg('No income logged this month yet. Add it with Income.'))
-  +'<div class="sub">To reach the target</div>'+kv('Still to earn',eur(st.gap))+kv('Per week, '+st.wl+' week'+(st.wl>1?'s':'')+' left',eur(st.perWeek))+kv('Billable hours'+(st.rate?' at '+eur(st.rate)+'/h':''),st.hoursNeeded===null?'Log hours on income to see this':(Math.ceil(st.hoursNeeded)+' h'))+'</div>';
+  +'<div class="sub">To reach the target</div>'+kv('Still to earn',eur(st.gap))+kv('Per week, '+st.wl+' week'+(st.wl>1?'s':'')+' left',eur(st.perWeek))+kv('Billable hours'+(st.rate?' at '+eur2(st.rate)+'/h you keep':''),st.hoursNeeded===null?'Log hours on income to see this':(Math.ceil(st.hoursNeeded)+' h'))+rateExplain(st.rate)+'</div>';
  return h+'</div></div>';}
 
 /* ---------- ventures: businesses and business ideas, with what is linked to them ---------- */
@@ -380,14 +391,14 @@ function planField(x){var v=D.plan[x[0]];return '<label class="f">'+x[1]+'<input
 
 function viewFreelance(){var active=activeClients(),st=incomeStats();
  var h='<div class="page-h"><div><div class="eyebrow">Priority two</div><h1>Freelance Career</h1><p>Clients, the pipeline behind them, and the rate you actually earn per hour.</p></div><div class="acts"><button class="btn pri" data-act="new" data-kind="client">'+icon('plus')+'New client</button></div></div>';
- h+='<div class="kpis">'+kpi('users','Active clients',String(active.length),D.clients.filter(function(c){return c.status==='Lead';}).length+' leads','mut')+kpi('euro','Expected a month',eur(st.expected),'from active clients','')+kpi('trend','Real hourly rate',st.rate?eur(st.rate):'-','from logged hours and income','mut')+kpi('target','Income target',eur(UI.incomeTarget),pc(st.pct)+' reached this month','mut')+'</div>';
+ h+='<div class="kpis">'+kpi('users','Active clients',String(active.length),D.clients.filter(function(c){return c.status==='Lead';}).length+' leads','mut')+kpi('euro','Expected a month',eur(st.expected),'from active clients','')+kpi('trend','Hourly rate you keep',st.rate?eur2(st.rate):'-',activeClients().some(function(c){return netRate(c)>0;})?'after platform fee and VAT':'from logged hours and income','mut')+kpi('target','Income target',eur(UI.incomeTarget),pc(st.pct)+' reached this month','mut')+'</div>';
  var cols=['Lead','Active','Paused','Ended'];
  h+='<div class="g"><div class="card c12"><div class="ch"><h2>Client pipeline</h2>'+src('Clients')+'</div><div class="board">'+cols.map(function(s){var cs=D.clients.filter(function(c){return (c.status||'Lead')===s;});
-  return '<div class="col"><h3>'+s+'<span>'+cs.length+'</span></h3>'+cs.map(function(c){return '<div class="cc"><b>'+ed('client',c.id,c.name)+'</b><small>'+(c.rate?(c.currency==='USD'?'$':'€')+c.rate+'/h':'No rate yet')+(c.hoursPerWeek?' · '+c.hoursPerWeek+' h/week':'')+'</small>'+(c.expected?'<small>Expected '+eur(c.expected)+' / month</small>':'')+(c.revenue?'<small>Logged '+eur(c.revenue)+'</small>':'')
+  return '<div class="col"><h3>'+s+'<span>'+cs.length+'</span></h3>'+cs.map(function(c){return '<div class="cc"><b>'+ed('client',c.id,c.name)+'</b><small>'+(c.rate?(c.currency==='USD'?'$':'€')+c.rate+'/h'+(netRate(c)?' · you get '+eur2(netRate(c))+'/h':''):'No rate yet')+(c.hoursPerWeek?' · '+c.hoursPerWeek+' h/week':'')+'</small>'+(cExpected(c)?'<small>Expected '+eur(cExpected(c))+' / month</small>':'')+(c.revenue?'<small>Logged '+eur(c.revenue)+'</small>':'')
    +'<select data-act="cstatus" data-id="'+c.id+'" aria-label="Status for '+esc(c.name)+'">'+cols.map(function(o){return '<option'+(o===(c.status||'Lead')?' selected':'')+'>'+o+'</option>';}).join('')+'</select></div>';}).join('')+'</div>';}).join('')+'</div></div>';
  h+=incomeCommand();
- var byRev=active.slice().sort(function(a,b){return (b.expected||0)-(a.expected||0);}),mx=Math.max.apply(null,byRev.map(function(c){return c.expected||0;}).concat([1]));
- h+='<div class="card c12"><div class="ch"><h2>Expected revenue by client</h2>'+src('Clients')+'</div>'+(byRev.length?byRev.map(function(c){return '<div class="prow" style="grid-template-columns:minmax(0,1.3fr) minmax(80px,1fr) 80px"><div class="n"><b>'+esc(c.name)+'</b><small>'+(c.hoursPerWeek?c.hoursPerWeek+' h/week':'')+(c.avgRate?' · real rate '+eur(c.avgRate)+'/h':'')+'</small></div><div class="bar"><i style="width:'+(c.expected||0)/mx*100+'%"></i></div><div class="pc">'+eur(c.expected)+'</div></div>';}).join(''):emptyMsg('No active clients yet.'))+'</div></div>';
+ var byRev=active.slice().sort(function(a,b){return cExpected(b)-cExpected(a);}),mx=Math.max.apply(null,byRev.map(function(c){return cExpected(c);}).concat([1]));
+ h+='<div class="card c12"><div class="ch"><h2>Expected revenue by client</h2>'+src('Clients')+'</div>'+(byRev.length?byRev.map(function(c){return '<div class="prow" style="grid-template-columns:minmax(0,1.3fr) minmax(80px,1fr) 80px"><div class="n"><b>'+esc(c.name)+'</b><small>'+(c.hoursPerWeek?c.hoursPerWeek+' h/week':'')+(c.avgRate?' · real rate '+eur(c.avgRate)+'/h':'')+'</small></div><div class="bar"><i style="width:'+(cExpected(c)||0)/mx*100+'%"></i></div><div class="pc">'+eur(cExpected(c))+'</div></div>';}).join(''):emptyMsg('No active clients yet.'))+'</div></div>';
  return h;}
 
 /* ---------- money goals: profit so far, pace and what is needed per day ---------- */
