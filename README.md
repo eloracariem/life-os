@@ -21,6 +21,9 @@ The integration must have access to the **System Databases** page in Notion (•
 ## Businesses and ideas
 Tasks, projects, goals, milestones and transactions each have a **Business** and a **Business Idea** link. Business & Ideas shows every business that is Active or in Validation, and every idea that is Testing or Pursuing, with what is linked to it. A milestone with a **Revenue Target (EUR)** is a revenue milestone: *Monthly revenue* compares this month's linked income, *Total revenue* compares all linked income (the Revenue roll-up in Notion).
 
+## Money goals
+Give a goal a **Money target (EUR)** to track profit towards it. Progress is income minus costs between the goal's start date (or 90 days before its target date) and its target date, so a project that only cost money pulls the number below zero. **What counts towards it** is either all business money or only work linked to the goal (its milestones, their projects, businesses, ideas and clients). **Manual correction** adds or removes an amount by hand and can be negative. The goal card shows time left, whether you are ahead of or behind pace, and how much you need per day; this is recalculated every day. Transactions have a **Project** field so costs and income can be tied to a project. A milestone measured as **Net profit** uses the same numbers. Under the goals there are project ideas, and each can be saved to Business Ideas.
+
 ## Appointments
 Meetings and appointments live in the Notion database "Appointments" (under System Databases). Each one has a start time, an optional end time, Personal or Business, a kind, who it is with, where, a call link, and an optional link to a business or idea. They are separate from tasks. The Overview shows the next two weeks, Personal Life shows personal ones, and Business & Ideas shows business meetings. The assistant reads out today's appointments with their times in the morning briefing.
 

@@ -9,7 +9,7 @@ var UI=loadUI();
 
 /* ---------- utils ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function eur(n){n=Number(n)||0;return (n<0?'-':'')+'€'+nf.format(Math.abs(Math.round(n)));}
+function eur(n){n=Number(n)||0;return (n<0?'\u2212':'')+'€'+nf.format(Math.abs(Math.round(n)));}
 function pc(n){return Math.round(Number(n)||0)+'%';}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function sum(a){return a.reduce(function(x,y){return x+(Number(y)||0);},0);}
@@ -224,14 +224,14 @@ function ventureStats(v){
  var month=sum(monthTx(curKey()).filter(has).map(txInc));
  // Revenue to date comes from Notion's roll-up; the app falls back to the last six months it has loaded.
  var total=v.total!=null?v.total:sum(D.tx.filter(has).map(txInc));
- var milestones=D.milestones.filter(has);
- v.rev=milestones.filter(function(m){return m.revTarget>0;}).map(function(m){var cur=m.revMeasure==='Total revenue'?total:month;return {m:m,cur:cur,pct:m.status==='Done'?100:clamp(cur/m.revTarget*100,0,100)};});
+ var milestones=D.milestones.filter(has),net=sum(D.tx.filter(has).map(function(t){return txInc(t)-txExp(t);}));
+ v.rev=milestones.filter(function(m){return m.revTarget>0;}).map(function(m){var cur=m.revMeasure==='Total revenue'?total:m.revMeasure==='Net profit'?net:month;return {m:m,cur:cur,pct:m.status==='Done'?100:clamp(cur/m.revTarget*100,0,100)};});
  v.projects=projects;v.tasks=tasks;v.open=tasks.filter(function(t){return !isDone(t);});v.goals=D.goals.filter(has);v.milestones=milestones;v.month=month;v.total=total;
  v.taskPct=tasks.length?(tasks.length-v.open.length)/tasks.length*100:null;
  v.links=projects.length+tasks.length+v.goals.length+milestones.length;
  return v;}
 function currentVenture(){var l=ventureList().filter(function(v){return v.live;}).sort(function(a,b){return a.rank-b.rank||b.links-a.links;});return l[0]||null;}
-function msRevenue(m){if(!(m.revTarget>0))return null;var v=ventureList().find(function(x){return (m.businessIds||[]).indexOf(x.id)>=0||(m.ideaIds||[]).indexOf(x.id)>=0;});return v?v.rev.find(function(x){return x.m.id===m.id;}):null;}
+function msRevenue(m){if(!(m.revTarget>0))return null;var v=ventureList().find(function(x){return (m.businessIds||[]).indexOf(x.id)>=0||(m.ideaIds||[]).indexOf(x.id)>=0;});return v?v.rev.find(function(x){return x.m.id===m.id;}):msMoney(m);}
 function ventureStrip(card){var cv=currentVenture();
  if(!cv)return card('business','Business in progress','None yet','mark a business Active or an idea Pursuing','<span class="chip">Business & Ideas</span>',0);
  var vr=cv.rev.find(function(x){return x.m.status!=='Done';});
@@ -259,7 +259,10 @@ function priorityStrip(){var f=fin(),st=incomeStats(),ex=execPct(),pr=planReady(
   +card('financial','Financial independence',pc(f.rate),'savings rate this month','<span class="chip '+(f.rate>=20?'good':'warn')+'">'+(f.rate>=20?'On track':'Below 20%')+'</span>',f.rate)
   +card('financial','Own living space',pr===null?'Not set':pc(pr),pl&&pl.projected?'ready '+esc(shownDate(pl.projected)):'fill in the Moving-Out Plan',needS?'<span class="chip '+(f.sav>=needS?'good':'warn')+'">'+(f.sav>=needS?'Saved enough this month':'Needs '+eur(needS)+' / month')+'</span>':'<span class="chip">Plan</span>',pr||0)
   +ventureStrip(card)
-  +card('goals','Execution',pc(ex),'of all tasks done','<span class="chip">'+openTasks().length+' open</span>',ex)+'</div>';}
+  +goalStrip(card,ex)+'</div>';}
+function goalStrip(card,ex){var g=moneyGoals()[0],gm=goalMoney(g);
+ if(!gm)return card('goals','Execution',pc(ex),'of all tasks done','<span class="chip">'+openTasks().length+' open</span>',ex);
+ return card('goals',esc(g.type?g.type+' goal':'Goal'),'<span class="'+(gm.net<0?'neg':'')+'">'+eur(gm.net)+'</span>','of '+eur(gm.T)+(gm.left!=null&&gm.left>=0?' · '+gm.left+' days left':''),gm.gap>0&&gm.perDay!=null?'<span class="chip '+(gm.ahead!=null&&gm.ahead>=0?'good':'warn')+'">'+eur(gm.perDay)+' / day needed</span>':paceText(gm),gm.pct);}
 /* ---------- hologram assistant: spoken morning briefing ---------- */
 function whenSaid(d,iso){if(d===null)return 'no deadline';if(d<0)return 'overdue by '+(-d)+' day'+(d===-1?'':'s');if(d===0)return 'due today';if(d===1)return 'due tomorrow';var t=parseD(iso);return 'due '+t.toLocaleDateString('en-GB',{weekday:'long'})+' the '+t.getDate()+ordinal(t.getDate());}
 function ordinal(n){var v=n%100;if(v>=11&&v<=13)return 'th';return ['th','st','nd','rd'][n%10]||'th';}
@@ -274,6 +277,7 @@ function briefing(){var hr=new Date().getHours(),greet=hr<12?'Good morning':hr<1
  if(list.length){say+='You have '+list.length+' task'+(list.length>1?'s':'')+' coming up. ';list.forEach(function(x){say+=x.t.title.replace(/[.!?]+$/,'')+', '+whenSaid(x.d,x.t.due)+'. ';});}
  else say+=open.length?'Nothing is due this week. Your next open task is '+open[0].t.title+'. ':'Your task list is clear. ';
  if(od.length)say+='Heads up: '+od.length+' task'+(od.length>1?'s are':' is')+' overdue. ';
+ var bg=moneyGoals()[0],bm=goalMoney(bg);if(bm&&bm.gap>0&&bm.left>0)say+='For '+bg.title.replace(/[.!?]+$/,'')+', you are at '+euroSaid(bm.net)+' of '+euroSaid(bm.T)+', with '+bm.left+' days left. That is about '+euroSaid(bm.perDay)+' a day. ';
  var cv=currentVenture();if(cv){var vr=cv.rev.find(function(x){return x.m.status!=='Done';});say+='Your business in progress is '+cv.name+'. ';if(vr)say+='You are at '+euroSaid(vr.cur)+' of your '+euroSaid(vr.m.revTarget)+' milestone. ';}
  say+='Let\'s make it a beautiful day.';
  var apH=ap.length?'<ul class="tl ap">'+ap.map(function(a){return '<li><b>'+ed('appt',a.id,a.title)+'</b><span class="chip '+(a.type==='Business'?'biz':'pers')+'">'+(a.timed?hm(a.start):'Today')+'</span></li>';}).join('')+'</ul>':'';
@@ -312,10 +316,10 @@ function autoBrief(){if(!briefPending||UI.voice===false||!D||route()!=='dashboar
  speak(briefing().say,function(){briefPending=false;try{localStorage.setItem(BKEY,isoToday());}catch(e){}});}
 function waveHTML(){var h='';for(var i=0;i<34;i++){var hh=(.35+.65*Math.abs(Math.sin(i*1.7)*Math.cos(i*.6))).toFixed(2);h+='<i style="--i:'+i+';--h:'+hh+'"></i>';}return h;}
 function comingUp(){var o=[];
- D.projects.forEach(function(p){if(p.deadline&&p.status!=='Done'){var d=daysTo(p.deadline);if(d!==null&&d>=-7&&d<=45)o.push({d:d,iso:p.deadline,t:p.name,k:'Project deadline'});}});
- D.milestones.forEach(function(m){if(m.target&&m.status!=='Done'){var d=daysTo(m.target);if(d!==null&&d>=-7&&d<=60)o.push({d:d,iso:m.target,t:m.title,k:'Milestone'});}});
- D.goals.forEach(function(g){if(g.target&&g.status!=='Achieved'){var d=daysTo(g.target);if(d!==null&&d>=0&&d<=90)o.push({d:d,iso:g.target,t:g.title,k:(g.type||'Goal')+' goal'});}});
- D.tasks.forEach(function(t){if(!isDone(t)&&t.due){var d=daysTo(t.due);if(d!==null&&d>=2&&d<=14)o.push({d:d,iso:t.due,t:t.title,k:'Task'});}});
+ D.projects.forEach(function(p){if(p.deadline&&p.status!=='Done'){var d=daysTo(p.deadline);if(d!==null&&d>=-7&&d<=45)o.push({d:d,iso:p.deadline,t:p.name,k:'Project deadline',e:'project',id:p.id});}});
+ D.milestones.forEach(function(m){if(m.target&&m.status!=='Done'){var d=daysTo(m.target);if(d!==null&&d>=-7&&d<=60)o.push({d:d,iso:m.target,t:m.title,k:'Milestone',e:'milestone',id:m.id});}});
+ D.goals.forEach(function(g){if(g.target&&g.status!=='Achieved'){var d=daysTo(g.target);if(d!==null&&d>=0&&d<=90)o.push({d:d,iso:g.target,t:g.title,k:(g.type||'Goal')+' goal',e:'goal',id:g.id});}});
+ D.tasks.forEach(function(t){if(!isDone(t)&&t.due){var d=daysTo(t.due);if(d!==null&&d>=2&&d<=14)o.push({d:d,iso:t.due,t:t.title,k:'Task',e:'task',id:t.id});}});
  (D.admin||[]).forEach(function(x){if(x.date&&x.type!=='Shopping list'){var d=daysTo(x.date);if(d!==null&&d>=-3&&d<=30)o.push({d:d,iso:x.date,t:x.item,k:x.type||'Admin'});}});
  (D.lifestyle||[]).forEach(function(x){if(x.type==='Maintenance'&&x.nextDue){var d=daysTo(x.nextDue);if(d!==null&&d>=-3&&d<=7)o.push({d:d,iso:x.nextDue,t:x.item,k:'Self-care'});}});
  return o.sort(function(a,b){return a.d-b.d;}).slice(0,6);}
@@ -345,7 +349,7 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
  h+='<div class="colm mid">'+holoCard()+'</div>';
  var cu=comingUp();
  h+='<div class="colm">'+apptCard('','','Appointments')+'<div class="card"><div class="ch"><h2>Today\'s focus</h2>'+src('Tasks')+'</div><div class="rows">'+(open.slice(0,6).map(function(x){return taskRow(x.t,true);}).join('')||emptyMsg('All clear. Add a task to plan your next move.'))+'</div></div>'
-  +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Goals · Admin')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+esc(e.t)+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
+  +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Goals · Admin')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+(e.e?ed(e.e,e.id,e.t):esc(e.t))+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
   +'<div class="card"><div class="ch"><h2>Moving out</h2>'+src('Moving-Out Plan')+'</div>'+(pr===null?emptyMsg('Add your rent, costs and fund to the Moving-Out Plan to see progress here.'):'<div class="big">'+pc(pr)+'</div><div class="bar" style="margin:12px 0 12px"><i style="width:'+clamp(pr,0,100)+'%"></i></div>'+kv('Saved so far',eur(pl.saved))+kv('Still to go',eur(pl.remaining))+kv('Ready by',esc(shownDate(pl.projected)||'-')))+'</div></div></div>';
  var act=D.projects.filter(function(p){return p.status!=='Done';}).sort(function(a,b){var o={Active:0,Blocked:1,Planning:2};return (o[a.status]??3)-(o[b.status]??3);}).slice(0,7);
  h+='<div class="g">'+incomeCommand()+'<div class="card c7"><div class="ch"><h2>Projects in motion</h2>'+src('Projects')+'</div>'+projectRows(act)+'</div>';
@@ -386,21 +390,89 @@ function viewFreelance(){var active=activeClients(),st=incomeStats();
  h+='<div class="card c12"><div class="ch"><h2>Expected revenue by client</h2>'+src('Clients')+'</div>'+(byRev.length?byRev.map(function(c){return '<div class="prow" style="grid-template-columns:minmax(0,1.3fr) minmax(80px,1fr) 80px"><div class="n"><b>'+esc(c.name)+'</b><small>'+(c.hoursPerWeek?c.hoursPerWeek+' h/week':'')+(c.avgRate?' · real rate '+eur(c.avgRate)+'/h':'')+'</small></div><div class="bar"><i style="width:'+(c.expected||0)/mx*100+'%"></i></div><div class="pc">'+eur(c.expected)+'</div></div>';}).join(''):emptyMsg('No active clients yet.'))+'</div></div>';
  return h;}
 
+/* ---------- money goals: profit so far, pace and what is needed per day ---------- */
+var BIZ_CAT={'Freelance':1,'Business Revenue':1,'Business Costs':1};
+function ymd(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function addDays(iso,n){var d=parseD(iso);if(!d)return null;d.setDate(d.getDate()+n);return ymd(d);}
+function isBizTx(t){return t.scope==='Business'||!!BIZ_CAT[t.category];}
+function goalLinks(g){var L={p:{},b:{},i:{},c:{}};function add(k,a){(a||[]).forEach(function(id){L[k][id]=1;});}
+ var gs=[g].concat(D.goals.filter(function(x){return x.parentIds.indexOf(g.id)>=0;}));
+ gs.forEach(function(x){add('b',x.businessIds);add('i',x.ideaIds);});
+ var ms={};D.milestones.forEach(function(m){if(gs.some(function(x){return m.goalIds.indexOf(x.id)>=0;})){ms[m.id]=1;add('b',m.businessIds);add('i',m.ideaIds);}});
+ D.projects.forEach(function(p){if(p.milestoneIds.some(function(id){return ms[id];})){L.p[p.id]=1;add('b',p.businessIds);add('i',p.ideaIds);add('c',p.clientIds);}});
+ return L;}
+function anyIn(a,set){return (a||[]).some(function(id){return set[id];});}
+function txLinked(t,L){return anyIn(t.projectIds,L.p)||anyIn(t.businessIds,L.b)||anyIn(t.ideaIds,L.i)||anyIn(t.clientIds,L.c);}
+function srcOf(t){var p=t.projectIds&&t.projectIds[0]&&PJ[t.projectIds[0]];if(p)return {k:'p'+p.id,n:p.name,e:'project',id:p.id,w:'Project'};
+ var b=t.businessIds[0]&&BZ[t.businessIds[0]];if(b)return {k:'b'+b.id,n:b.name,e:'business',id:b.id,w:'Business'};
+ var i=t.ideaIds[0]&&IDX[t.ideaIds[0]];if(i)return {k:'i'+i.id,n:i.name,e:'idea',id:i.id,w:'Idea'};
+ var c=t.clientIds[0]&&CL[t.clientIds[0]];if(c)return {k:'c'+c.id,n:c.name,e:'client',id:c.id,w:'Client'};
+ return {k:'x'+(t.category||'Other'),n:t.category||'Other',w:'Not linked'};}
+function goalMoney(g){if(!g||!(g.moneyTarget>0))return null;
+ var end=g.target?String(g.target).slice(0,10):null,start=g.start?String(g.start).slice(0,10):(end?addDays(end,-90):null);
+ var L=goalLinks(g),only=g.moneyCounts==='Only linked work';
+ var txs=D.tx.filter(function(t){if(!t.date)return false;var d=String(t.date).slice(0,10);if(start&&d<start)return false;if(end&&d>end)return false;if(!(txInc(t)||txExp(t)))return false;return only?txLinked(t,L):(isBizTx(t)||txLinked(t,L));});
+ var inc=sum(txs.map(txInc)),exp=sum(txs.map(txExp)),adj=Number(g.moneyAdjust)||0,net=inc-exp+adj;
+ var by={},src=[];txs.forEach(function(t){var s=srcOf(t);if(!by[s.k]){by[s.k]={s:s,inc:0,exp:0};src.push(by[s.k]);}by[s.k].inc+=txInc(t);by[s.k].exp+=txExp(t);});
+ if(adj)src.push({s:{n:'Manual correction',w:'Set on the goal',e:'goal',id:g.id},inc:adj>0?adj:0,exp:adj<0?-adj:0});
+ src.sort(function(a,b){return (b.inc-b.exp)-(a.inc-a.exp);});
+ var T=g.moneyTarget,sd=parseD(start),ed=parseD(end),b=base();
+ var total=sd&&ed?Math.max(1,Math.round((ed-sd)/864e5)):null,left=ed?Math.round((ed-b)/864e5):null,el=total!=null&&left!=null?clamp(total-left,0,total):null;
+ var expected=total&&el!=null?T*el/total:null,gap=Math.max(0,T-net),perDay=left>0?gap/left:null;
+ return {T:T,net:net,inc:inc,exp:exp,adj:adj,src:src,left:left,total:total,elapsed:el,expected:expected,gap:gap,perDay:perDay,perWeek:perDay!=null?perDay*7:null,
+  pct:clamp(net/T*100,0,100),timePct:total&&el!=null?el/total*100:null,ahead:expected!=null?net-expected:null,start:start,end:end,txs:txs};}
+function moneyGoals(){return D.goals.filter(function(g){return g.moneyTarget>0&&g.status!=='Achieved';}).sort(function(a,b){return (a.target||'9')<(b.target||'9')?-1:1;});}
+// A milestone with a revenue target but no business or idea: measure it inside its goal.
+function msMoney(m){var g=m.goalIds.length&&GO[m.goalIds[0]];if(!g)return null;var gm=goalMoney(withC(g,{moneyTarget:m.revTarget,moneyAdjust:m.revMeasure==='Net profit'?g.moneyAdjust:0}));if(!gm)return null;
+ var cur=m.revMeasure==='Net profit'?gm.net:m.revMeasure==='Total revenue'?gm.inc:sum(gm.txs.filter(function(t){return String(t.date).slice(0,7)===curKey();}).map(txInc));
+ return {m:m,cur:cur,pct:m.status==='Done'?100:clamp(cur/m.revTarget*100,0,100)};}
+function paceText(gm){if(gm.gap<=0)return '<span class="chip good">Target reached</span>';if(gm.left!=null&&gm.left<0)return '<span class="chip bad">Ended '+eur(gm.gap)+' short</span>';
+ if(gm.ahead==null)return '<span class="chip">Add a start and target date to see your pace</span>';
+ return gm.ahead>=0?'<span class="chip good">Ahead of pace by '+eur(gm.ahead)+'</span>':'<span class="chip warn">Behind pace by '+eur(-gm.ahead)+'</span>';}
+function paceBar(gm){var neg=gm.net<0,w=neg?clamp(-gm.net/gm.T*100,3,40):gm.pct;
+ return '<div class="pace" role="img" aria-label="'+esc(eur(gm.net)+' of '+eur(gm.T))+'"><div class="track"><i class="'+(neg?'neg':'')+'" style="width:'+w+'%"></i>'+(gm.timePct!=null?'<b class="mark" style="left:'+clamp(gm.timePct,0,100)+'%" title="Where you would be on an even pace"><em>today\'s pace: '+eur(gm.expected)+'</em></b>':'')+'</div>'
+  +'<div class="ends"><span>'+(neg?'Below zero':'€0')+'</span><span>'+eur(gm.T)+'</span></div></div>';}
+function moneyPanel(g){var gm=goalMoney(g);if(!gm)return '<div class="money empty"><p>Give this goal a money target to track profit, pace and what you need per day.</p><button class="btn" data-act="edit" data-e="goal" data-id="'+g.id+'">'+icon('target')+'Set a money target</button></div>';
+ var h='<div class="money"><div class="mstats">'
+  +'<div><small>Profit so far</small><b class="'+(gm.net<0?'neg':'')+'">'+eur(gm.net)+'</b><span>'+eur(gm.inc)+' in · '+eur(gm.exp)+' out</span></div>'
+  +'<div><small>Target</small><b>'+eur(gm.T)+'</b><span>'+(gm.gap>0?eur(gm.gap)+' to go':'reached')+'</span></div>'
+  +'<div><small>Time left</small><b>'+(gm.left==null?'-':gm.left<0?'Ended':gm.left+' days')+'</b><span>'+(gm.total?'day '+gm.elapsed+' of '+gm.total+' · ends '+esc(fmtDay(gm.end)):'add a target date')+'</span></div>'
+  +'<div class="need"><small>You need</small><b>'+(gm.gap<=0?'Done':gm.perDay!=null?eur(gm.perDay)+'<i> / day</i>':'-')+'</b><span>'+(gm.gap>0&&gm.perWeek!=null?eur(gm.perWeek)+' a week, updated every day':'')+'</span></div></div>'
+  +paceBar(gm)+'<div class="mpace">'+paceText(gm)+'</div>';
+ h+='<div class="sub">Where it came from</div>'+(gm.src.length?'<div class="msrc">'+gm.src.map(function(x){var n=x.inc-x.exp;return '<div class="kv"><span>'+(x.s.e?ed(x.s.e,x.s.id,x.s.n):esc(x.s.n))+'<small> · '+esc(x.s.w)+'</small></span><b class="'+(n<0?'neg':'pos')+'">'+(n>0?'+':'')+eur(n)+'</b></div>';}).join('')+'</div>':emptyMsg('No money logged in this period yet. Log income or a cost below.'));
+ h+='<div class="macts"><button class="btn" data-act="new" data-kind="tx" data-pre="Income">'+icon('plus')+'Log income</button><button class="btn" data-act="new" data-kind="tx" data-pre="Expense">'+icon('plus')+'Log a cost</button><button class="btn" data-act="edit" data-e="goal" data-id="'+g.id+'">'+icon('pen')+'Correct the total</button></div>';
+ return h+'</div>';}
+var IDEA_BANK=[
+ {t:'Shopify speed and conversion audit',m:'Service',rev:450,days:5,d:'A fixed-price audit for small Shopify stores: speed, theme fixes and checkout friction, with a short video walkthrough. Two or three sales covers a big part of a 90-day target.',next:'Write a one-page offer and send it to 10 stores'},
+ {t:'Monthly retainer for your current client',m:'Service',rev:600,days:7,d:'Turn the ongoing work for your freelance client into a fixed monthly maintenance and conversion retainer, so income arrives every month without new sales.',next:'Draft a three-tier retainer proposal'},
+ {t:'Upwork quick wins',m:'Service',rev:350,days:7,d:'Small fixed-price Liquid and theme jobs that can be finished in a day. Fast cash and new reviews.',next:'Send three tailored proposals today'},
+ {t:'Sale-ready store in 48 hours',m:'Service',rev:300,days:4,d:'A package for January sales: banners, discount logic and sale collection pages, set up in two days.',next:'Post the package on Upwork and LinkedIn'},
+ {t:'Clear the Christmas store stock',m:'Physical product',rev:200,days:10,d:'Run an after-Christmas sale, bundle what is left and turn stock back into cash before it loses value. This also helps pull the Christmas store out of the negative.',next:'Set a bundle discount and email past buyers'},
+ {t:'Sell your Shopify sections',m:'Digital product',rev:250,days:21,d:'Package custom Liquid sections you have already built and sell them on your own store or a marketplace. Build once, sell many times.',next:'Pick three sections and record a one-minute demo of each'},
+ {t:'Small dropshipping test',m:'Physical product',rev:300,days:30,d:'One product, one landing page and a capped €100 ad budget. Stop after two weeks if it is not profitable, so the downside stays small.',next:'Shortlist three products with at least 3x markup'}];
+function ideasCard(gm){var have={};D.ideas.forEach(function(i){have[String(i.name).toLowerCase()]=1;});
+ var L=IDEA_BANK.map(function(x,i){return {x:x,i:i};}).filter(function(o){return !have[o.x.t.toLowerCase()];});
+ if(gm&&gm.left!=null)L.sort(function(a,b){return a.x.days-b.x.days;});
+ return '<div class="card c12"><div class="ch"><h2>Ideas to reach your goal</h2><span class="src">'+(gm&&gm.gap>0?eur(gm.gap)+' to go'+(gm.left>0?' in '+gm.left+' days':''):'Fits your skills')+'</span></div>'
+  +(L.length?'<div class="board">'+L.map(function(o){var x=o.x,fits=gm&&gm.left!=null&&x.days<=gm.left;return '<div class="cc idea"><div class="top2"><b class="nm">'+esc(x.t)+'</b><span class="chip '+(fits?'good':'')+'">'+(fits?'Fits your time':'Takes '+x.days+' days')+'</span></div><small>'+esc(x.d)+'</small><div><span class="chip">'+esc(x.m)+'</span> <span class="chip hot">about '+eur(x.rev)+'</span></div><small>First step: '+esc(x.next)+'</small><button class="btn" data-act="addidea" data-i="'+o.i+'">'+icon('plus')+'Add to my ideas</button></div>';}).join('')+'</div>':emptyMsg('You have added every suggestion. Score them on Business & Ideas.'))+'</div>';}
 function viewGoals(){
  var h='<div class="page-h"><div><div class="eyebrow">Priority three</div><h1>Goals & Projects</h1><p>Annual goal, 90-day goal, milestone, project, task. Tick a task and Notion updates every level above it.</p></div><div class="acts"><button class="btn" data-act="new" data-kind="goal">'+icon('plus')+'New goal</button><button class="btn" data-act="new" data-kind="milestone">'+icon('plus')+'New milestone</button><button class="btn" data-act="new" data-kind="project">'+icon('plus')+'New project</button><button class="btn pri" data-act="new" data-kind="task">'+icon('plus')+'New task</button></div></div><div class="g">';
  var shownP={},shownT={};
- function msBlock(m){var mr=msRevenue(m),o='<p class="crumb"><b>Milestone</b> · '+ed('milestone',m.id,m.title)+' · '+(mr?eur(mr.cur)+' of '+eur(m.revTarget)+' revenue ('+pc(mr.pct)+')':pc(m.progress))+'</p>';
+ function msBlock(m){var mr=msRevenue(m),dl=m.target?daysTo(m.target):null,o='<p class="crumb"><b>Milestone</b> · '+ed('milestone',m.id,m.title)+' · '+(mr?'<span class="'+(mr.cur<0?'neg':'')+'">'+eur(mr.cur)+'</span> of '+eur(m.revTarget)+' '+(m.revMeasure==='Net profit'?'profit':'revenue')+' ('+pc(mr.pct)+')':pc(m.progress))+(dl!=null&&m.status!=='Done'?' · '+(dl<0?(-dl)+' days late':dl+' days left'):'')+'</p>';
   D.projects.filter(function(p){return p.milestoneIds.indexOf(m.id)>=0;}).forEach(function(p){shownP[p.id]=1;o+=projBlock(p);});return o;}
  function projBlock(p){var ts=D.tasks.filter(function(t){return t.projectIds.indexOf(p.id)>=0;});ts.forEach(function(t){shownT[t.id]=1;});
   return '<div class="proj"><div class="ph"><b>'+ed('project',p.id,p.name)+'</b><span style="display:flex;align-items:center;gap:10px;min-width:150px"><span class="bar" style="flex:1"><i style="width:'+clamp(p.progress||0,0,100)+'%"></i></span><span class="num" style="font-weight:600;font-size:13px">'+pc(p.progress)+'</span></span></div>'+(ts.length?ts.map(function(t){return taskRow(t,false);}).join(''):'<p class="crumb" style="margin:6px 0 0">No tasks yet.</p>')+'</div>';}
- var annual=D.goals.filter(function(g){return g.type==='Annual';}),q90=D.goals.filter(function(g){return g.type==='90-Day';}),others=D.goals.filter(function(g){return g.type!=='Annual'&&g.type!=='90-Day';});
- var tops=annual.concat(q90.filter(function(q){return !q.parentIds.some(function(id){return GO[id];});})).concat(others);
+ // Top-level goals are those without a parent the app knows; children show inside their parent, at any depth.
+ var tops=D.goals.filter(function(g){return !g.parentIds.some(function(id){return GO[id];});}).sort(function(a,b){var o={Annual:0,'90-Day':1};return (o[a.type]??2)-(o[b.type]??2);});
+ var mg=moneyGoals()[0],mgm=goalMoney(mg);
  if(!tops.length)h+='<div class="card c12">'+emptyMsg('No goals yet. Add an annual goal with New goal, then a 90-day goal under it.')+'</div>';
- tops.forEach(function(g){
-  h+='<div class="card c12"><div class="goal"><div class="rc">'+ring(goalPct(g),104)+'<span class="eyebrow">'+esc(g.type||'Goal')+'</span></div><div style="min-width:0"><div style="font:600 19px/1.25 var(--head);margin-bottom:6px">'+ed('goal',g.id,g.title)+'</div>'+(g.countdown?'<p class="crumb">'+esc(g.countdown)+'</p>':'');
-  D.milestones.filter(function(m){return m.goalIds.indexOf(g.id)>=0;}).forEach(function(m){h+=msBlock(m);});
-  q90.filter(function(q){return g.type==='Annual'&&q.parentIds.indexOf(g.id)>=0;}).forEach(function(q){h+='<p class="crumb" style="margin-top:12px"><b>90-day goal</b> · '+ed('goal',q.id,q.title)+' · '+pc(q.progress)+'</p>';D.milestones.filter(function(m){return m.goalIds.indexOf(q.id)>=0;}).forEach(function(m){h+=msBlock(m);});});
-  h+='</div></div></div>';});
+ function kids(g,depth){var o='';D.milestones.filter(function(m){return m.goalIds.indexOf(g.id)>=0;}).forEach(function(m){o+=msBlock(m);});
+  D.goals.filter(function(c){return c.parentIds.indexOf(g.id)>=0;}).forEach(function(c){var cm=goalMoney(c);
+   o+='<div class="subgoal"><p class="crumb"><b>'+esc(c.type||'Goal')+'</b> · '+ed('goal',c.id,c.title)+' · '+(cm?eur(cm.net)+' of '+eur(cm.T):pc(goalPct(c)))+(c.target?' · '+esc(fmtDay(c.target)):'')+'</p>'+(cm?moneyPanel(c):'')+(depth<3?kids(c,depth+1):'')+'</div>';});
+  return o;}
+ tops.forEach(function(g){var gm=goalMoney(g),dl=g.target?daysTo(g.target):null;
+  h+='<div class="card c12'+(gm?' gcard':'')+'"><div class="goal"><div class="rc">'+ring(gm?gm.pct:goalPct(g),104)+'<span class="eyebrow">'+esc(g.type||'Goal')+'</span>'+(dl!=null?'<span class="chip '+(dl<0?'bad':dl<=14?'warn':'')+'">'+(dl<0?'Ended':dl+' days left')+'</span>':'')+'</div><div style="min-width:0"><div style="font:600 19px/1.25 var(--head);margin-bottom:6px">'+ed('goal',g.id,g.title)+'</div>'+(g.countdown&&!gm?'<p class="crumb">'+esc(g.countdown)+'</p>':'')+moneyPanel(g)+kids(g,1)+'</div></div></div>';});
+ h+=ideasCard(mgm);
  var loose=D.projects.filter(function(p){return !shownP[p.id]&&p.status!=='Done';});
  if(loose.length){h+='<div class="card c12"><div class="ch"><h2>Projects not linked to a milestone</h2>'+src('Projects')+'</div>';loose.forEach(function(p){h+=projBlock(p);});h+='</div>';}
  var lt=D.tasks.filter(function(t){return !shownT[t.id]&&!isDone(t);});
@@ -494,7 +566,7 @@ function kList(which){var isL=which==='learning',f=kFilter[which];var all=D.know
  var q=f.q.toLowerCase(),list=all.filter(function(k){return (!f.t||k.type===f.t)&&(!q||(k.title+' '+(k.summary||'')+' '+(k.takeaways||'')+' '+k.topics.join(' ')).toLowerCase().indexOf(q)>=0);});
  return {all:all,types:types,list:list};}
 function kSection(which){var r=kList(which),f=kFilter[which];
- return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px"><input class="in" style="max-width:320px" type="search" data-ksearch="'+which+'" placeholder="Search titles, summaries, topics" value="'+esc(f.q)+'" aria-label="Search"><div class="chips2" style="margin:0;justify-content:flex-start"><button data-act="kfilter" data-w="'+which+'" data-t="" style="'+(!f.t?'border-color:var(--accent);color:var(--accent)':'')+'">All '+r.all.length+'</button>'+r.types.map(function(t){var n=r.all.filter(function(k){return k.type===t;}).length;return '<button data-act="kfilter" data-w="'+which+'" data-t="'+esc(t)+'" style="'+(f.t===t?'border-color:var(--accent);color:var(--accent)':'')+'">'+esc(t)+' '+n+'</button>';}).join('')+'</div></div>'
+ return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px"><input class="in" style="max-width:320px" type="search" data-ksearch="'+which+'" placeholder="Search titles, summaries, topics" value="'+esc(f.q)+'" aria-label="Search"><div class="seg2" role="group" aria-label="Filter by type"><button data-act="kfilter" data-w="'+which+'" data-t="" class="'+(!f.t?'on':'')+'" aria-pressed="'+!f.t+'">All <span>'+r.all.length+'</span></button>'+r.types.map(function(t){var n=r.all.filter(function(k){return k.type===t;}).length;return '<button data-act="kfilter" data-w="'+which+'" data-t="'+esc(t)+'" class="'+(f.t===t?'on':'')+'" aria-pressed="'+(f.t===t)+'">'+esc(t)+' <span>'+n+'</span></button>';}).join('')+'</div></div>'
   +'<div id="klist-'+which+'">'+kGrid(r.list)+'</div>';}
 function kGrid(list){return list.length?'<div class="board">'+list.slice(0,60).map(kCard).join('')+'</div>':emptyMsg('Nothing here yet.');}
 var CAREER_T=['Skill to develop','Portfolio piece','Case study','Achievement','Rate change','Income opportunity','Learning resource'];
@@ -617,7 +689,7 @@ function nextHour(){var d=new Date();d.setMinutes(0,0,0);d.setHours(d.getHours()
 function newDefaults(k,pre){var t=isoToday();switch(k){
  case 'appt':return {Type:pre||'Personal',Kind:pre==='Business'?'Meeting':'Appointment',When:{start:nextHour(),end:''}};
  case 'task':return {Status:'Not Started',Priority:'Medium'};
- case 'tx':return {Type:'Income',Date:t,Currency:'EUR','Rate to EUR':UI.fx,Category:'Freelance',Scope:'Business'};
+ case 'tx':return pre==='Expense'?{Type:'Expense',Date:t,Currency:'EUR','Rate to EUR':UI.fx,Category:'Business Costs',Scope:'Business'}:{Type:'Income',Date:t,Currency:'EUR','Rate to EUR':UI.fx,Category:'Freelance',Scope:'Business'};
  case 'client':return {Status:'Lead',Currency:'EUR'};
  case 'project':return {Status:'Planning',Priority:'Medium'};
  case 'idea':return {Status:'Captured','Income Potential':'3','FI Alignment':'3','Simplicity':'3','Low Startup Cost':'3','Low Time Investment':'3','Market Opportunity':'3','Personal Interest':'3'};
@@ -658,6 +730,7 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
  else if(a==='energy'){var tl2=todayLog();act({type:'daily',id:tl2?tl2.id:null,date:isoToday(),field:'energy',value:Number(el.getAttribute('data-v'))},'Energy saved');}
  else if(a==='maint'){act({type:'maintenanceDone',id:el.getAttribute('data-id'),repeat:Number(el.getAttribute('data-r'))},'Next date set');}
  else if(a==='gotit'){act({type:'adminGotIt',id:el.getAttribute('data-id'),value:el.getAttribute('data-v')==='1'},'Updated');}
+ else if(a==='addidea'){var x=IDEA_BANK[+el.getAttribute('data-i')];if(!x)return;act({type:'save',entity:'idea',values:{Idea:x.t,Status:'Captured','Business Model':x.m,Description:x.d,'Next Action':x.next,'Potential Monthly Revenue (EUR)':x.rev}},'Added to your ideas');}
  else if(a==='kfilter'){kFilter[el.getAttribute('data-w')].t=el.getAttribute('data-t');render(true);}
  else if(a==='settings'){openModal('settings');}
  else if(a==='close'){closeModal();}
