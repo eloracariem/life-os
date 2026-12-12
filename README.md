@@ -27,6 +27,9 @@ Give a goal a **Money target (EUR)** to track profit towards it. Progress is inc
 ## Hourly rate after fees
 On a client, set **Platform fee (%)** (10 for Upwork) and **VAT on the platform fee (%)** (23 in Portugal). The app then works out what you keep per hour: rate × (1 − fee × (1 + VAT)) × Rate to EUR. For $15/h at 0.92 that is €12.10/h. It uses this for the billable hours you need and for expected monthly income. It also shows what your logged payments work out at per hour, so wrong hours on an entry stand out.
 
+## Client tasks
+Tasks have a **Client** field. On the Freelance page each client card lists its tasks, with an **Add task** button that fills in the client and the Freelance Career life area. You can also pick the client in any task form.
+
 ## Appointments
 Meetings and appointments live in the Notion database "Appointments" (under System Databases). Each one has a start time, an optional end time, Personal or Business, a kind, who it is with, where, a call link, and an optional link to a business or idea. They are separate from tasks. The Overview shows the next two weeks, Personal Life shows personal ones, and Business & Ideas shows business meetings. The assistant reads out today's appointments with their times in the morning briefing.
 
