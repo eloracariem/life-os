@@ -2,6 +2,8 @@ import Script from 'next/script';
 
 export const dynamic = 'force-dynamic';
 
+const V = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev').slice(0, 12);
+
 export default function Home() {
   return (
     <>
@@ -13,7 +15,7 @@ export default function Home() {
       </div>
       <div id="modal"></div>
       <div id="toast"></div>
-      <Script src="/app.js" strategy="afterInteractive" />
+      <Script src={'/app.js?v=' + V} strategy="afterInteractive" />
     </>
   );
 }

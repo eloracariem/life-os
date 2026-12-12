@@ -492,3 +492,9 @@ textarea.in{resize:vertical;font:inherit;line-height:1.45;min-height:64px}
 .ctime svg{width:14px;height:14px;stroke:var(--accent)}
 .ctime b{color:var(--ink);font-weight:600}
 .ctime .chip{margin-left:auto;font-variant-numeric:tabular-nums}
+
+.tstartbtn svg{stroke:var(--accent)}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tgrid button{display:flex;align-items:center;gap:4px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--ink);font:500 14px var(--body);cursor:pointer;text-align:left}
+.tgrid button svg{width:16px;height:16px;margin-left:auto;stroke:var(--accent)}
+.tgrid button:hover,.tgrid button:focus-visible{border-color:var(--accent)}

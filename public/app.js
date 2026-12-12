@@ -350,8 +350,11 @@ function timeIn(a,b){return (D.time||[]).filter(function(t){var d=String(t.date)
 function runningTimer(){return (D&&D.time||[]).filter(function(t){return t.timerStart&&!t.timerEnd&&!t.hours;}).sort(function(a,b){return a.timerStart<b.timerStart?1:-1;})[0]||null;}
 function tStart(t){var k='lifeos.timer.'+t.id,v=null;try{v=localStorage.getItem(k);}catch(e){}return new Date(v||t.timerStart).getTime();}
 function clockTxt(ms){var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+':'+p2(m)+':'+p2(x);}
-function timerPill(){var t=runningTimer();if(!t)return '';
+function timerPill(){var t=runningTimer();if(!t)return '<button class="tbtn tstartbtn" data-act="tpick">'+icon('clock')+'Timer</button>';
  return '<span class="tpill" style="--c:'+(TCOL[t.category]||'var(--accent)')+'"><i></i><span>'+esc(t.category)+'</span><b data-tick="'+tStart(t)+'">'+clockTxt(Date.now()-tStart(t))+'</b><button class="tbtn" data-act="tstop">'+icon('stop')+'Stop</button></span>';}
+function openTimerPicker(){var cats=['Client work','Business projects','Life OS','Claude skills','Learning','Admin','Other'];
+ document.getElementById('modal').innerHTML='<div class="mback" data-act="closeback"><div class="modal tpicker" role="dialog" aria-modal="true" aria-label="Start a timer"><h2>Start a timer</h2><p class="note" style="margin:0 0 12px">What are you working on?</p><div class="tgrid">'+cats.map(function(c){return '<button data-act="tstart" data-cat="'+esc(c)+'"><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+icon('play')+'</button>';}).join('')+'</div><div class="acts"><button type="button" class="btn" data-act="close">Cancel</button></div></div></div>';
+ var f=document.querySelector('.tgrid button');if(f)f.focus();}
 function timerBox(){var t=runningTimer();
  if(t){var c=t.clientIds[0]&&CL[t.clientIds[0]];return '<div class="tbox on" style="--c:'+(TCOL[t.category]||'var(--accent)')+'"><div><small><i class="dot pulse"></i>Timer running · '+esc(t.category)+(c?' · '+esc(c.name):'')+'</small><b data-tick="'+tStart(t)+'">'+clockTxt(Date.now()-tStart(t))+'</b></div><div class="tbtns"><button class="btn pri" data-act="tstop">'+icon('stop')+'Stop</button><button class="link" data-act="tdiscard">Discard</button></div></div>';}
  return '<div class="tbox"><small>Start a timer: tap what you are working on below</small></div>';}
@@ -791,7 +794,8 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
  else if(a==='settings'){openModal('settings');}
  else if(a==='close'){closeModal();}
  else if(a==='go'){location.hash=el.getAttribute('data-to');}
- else if(a==='tstart'){startTimer(el.getAttribute('data-cat'));}
+ else if(a==='tpick'){openTimerPicker();}
+ else if(a==='tstart'){if(document.querySelector('.tpicker'))closeModal();startTimer(el.getAttribute('data-cat'));}
  else if(a==='tstop'){var rt=runningTimer();if(rt)stopTimer(rt);}
  else if(a==='tdiscard'){var rd=runningTimer();if(!rd)return;if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Tap again to discard';return;}try{localStorage.removeItem('lifeos.timer.'+rd.id);}catch(e){}act({type:'delete',entity:'time',id:rd.id},'Timer discarded');}
  else if(a==='speak'){if(speaking)stopTalk();else if(D)speak(briefing().say,function(){briefPending=false;});}
