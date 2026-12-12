@@ -54,6 +54,7 @@ function index(){PJ={};CL={};MI={};GO={};D.projects.forEach(function(p){PJ[p.id]
 
 /* ---------- icons ---------- */
 var IC={
+clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
  wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v10a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1"/>',
  briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
@@ -337,6 +338,23 @@ function comingUp(){var o=[];
  (D.lifestyle||[]).forEach(function(x){if(x.type==='Maintenance'&&x.nextDue){var d=daysTo(x.nextDue);if(d!==null&&d>=-3&&d<=7)o.push({d:d,iso:x.nextDue,t:x.item,k:'Self-care'});}});
  return o.sort(function(a,b){return a.d-b.d;}).slice(0,6);}
 
+/* ---------- time log ---------- */
+var TCAT=['Client work','Business projects','Life OS','Claude skills','Learning','Admin','Other'];
+var TCOL={'Client work':'#c2406b','Business projects':'#e08a5a','Life OS':'#9a6bd1','Claude skills':'#e46aa7','Learning':'#4fa77f','Admin':'#8a8190','Other':'#b7a9b2'};
+function hrs(n){n=Math.round((Number(n)||0)*4)/4;var h=Math.floor(n),m=Math.round((n-h)*60);return h+'h'+(m?' '+m+'m':'');}
+function timeIn(a,b){return (D.time||[]).filter(function(t){var d=String(t.date).slice(0,10);return d>=a&&(!b||d<b);});}
+function timeCard(){var wk=monday(),nxt=addDays(wk,7),prev=addDays(wk,-7),cur=timeIn(wk,nxt),last=timeIn(prev,wk),mo=timeIn(curKey()+'-01');
+ var tot=sum(cur.map(function(t){return t.hours;})),lt=sum(last.map(function(t){return t.hours;})),by={};cur.forEach(function(t){by[t.category]=(by[t.category]||0)+t.hours;});
+ var cats=TCAT.filter(function(c){return by[c];}),days=[0,1,2,3,4,5,6].map(function(i){var d=addDays(wk,i);return {d:d,h:sum(cur.filter(function(t){return String(t.date).slice(0,10)===d;}).map(function(t){return t.hours;}))};}),mx=Math.max.apply(null,days.map(function(x){return x.h;}).concat([1])),today=isoToday();
+ var h='<div class="card tcard"><div class="ch"><h2>Time this week</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="time">'+icon('plus')+'Log</button></div>';
+ h+='<div class="ttop"><div><b>'+hrs(tot)+'</b><small>'+(lt?(tot>=lt?'+':'−')+hrs(Math.abs(tot-lt))+' vs last week':'this week')+' · '+hrs(sum(mo.map(function(t){return t.hours;})))+' this month</small></div>'
+  +'<div class="tdays" role="img" aria-label="Hours per day this week">'+days.map(function(x,i){return '<span class="'+(x.d===today?'on':'')+'" title="'+esc(fmtDay(x.d)+': '+hrs(x.h))+'"><i style="height:'+(x.h?Math.max(8,x.h/mx*100):0)+'%"></i><em>'+'MTWTFSS'[i]+'</em></span>';}).join('')+'</div></div>';
+ if(tot){h+='<div class="tstack">'+cats.map(function(c){return '<i style="width:'+by[c]/tot*100+'%;background:'+TCOL[c]+'" title="'+esc(c)+'"></i>';}).join('')+'</div>'
+  +'<div class="tlist">'+cats.sort(function(a,b){return by[b]-by[a];}).map(function(c){return '<div class="kv"><span><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</span><b>'+hrs(by[c])+' <small>'+Math.round(by[c]/tot*100)+'%</small></b></div>';}).join('')+'</div>';}
+ else h+=emptyMsg('No time logged this week. Tap Log, pick the hours and what it was for.');
+ h+='<div class="tquick">'+['Client work','Business projects','Life OS','Claude skills','Learning'].map(function(c){return '<button data-act="new" data-kind="time" data-pre="'+esc(c)+'"><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</button>';}).join('')+'</div>';
+ return h+'</div>';}
+
 /* ---------- appointments ---------- */
 function upcomingAppts(type,days){var now=Date.now(),lim=now+(days||14)*864e5;return (D.appts||[]).filter(function(a){var st=new Date(a.timed?a.start:a.start+'T23:59'),en=a.end?new Date(a.end):st;return en.getTime()>=now-36e5&&st.getTime()<=lim&&(!type||a.type===type);});}
 function apptWhen(a){var t=a.timed?hm(a.start)+(a.end&&localDay(a.end)===localDay(a.start)?' to '+hm(a.end):''):'All day';var d=daysTo(localDay(a.start));return (d===0?'Today':d===1?'Tomorrow':fmtDay(localDay(a.start)))+' · '+t;}
@@ -349,10 +367,11 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
  h+='<div class="colm"><div class="card"><div class="ch"><h2>Quick actions</h2></div><div class="qa">'
   +'<button data-act="new" data-kind="task"><span class="ico">'+icon('list')+'</span>New task</button>'
   +'<button data-act="new" data-kind="tx"><span class="ico">'+icon('euro')+'</span>Money</button>'
-  +'<button data-act="new" data-kind="client"><span class="ico">'+icon('users')+'</span>Client</button>'
+  +'<button data-act="new" data-kind="time"><span class="ico">'+icon('clock')+'</span>Log time</button>'
   +'<button data-act="new" data-kind="project"><span class="ico">'+icon('folder')+'</span>Project</button>'
   +'<button data-act="new" data-kind="idea"><span class="ico">'+icon('bulb')+'</span>Idea</button>'
   +'<button data-act="new" data-kind="appt"><span class="ico">'+icon('cal')+'</span>Appointment</button></div></div>'
+  +timeCard()
   +'<div class="card"><div class="ch"><h2>Smart shortcuts</h2></div><div class="sc">'
   +'<button data-act="speak"><span class="ico">'+icon('cal')+'</span><span><b>Plan my day</b><small>Hear your tasks and deadlines</small></span>'+icon('chev','ch2')+'</button>'
   +'<button data-act="new" data-kind="review"><span class="ico">'+icon('check')+'</span><span><b>Weekly review</b><small>Wins, gaps, next week</small></span>'+icon('chev','ch2')+'</button>'
@@ -652,7 +671,7 @@ var EDIT=null;
 function relOpts(to){var L=to==='project'?D.projects.map(function(x){return [x.id,x.name];}):to==='milestone'?D.milestones.map(function(x){var g=x.goalIds.length&&GO[x.goalIds[0]];return [x.id,(g?g.title+' › ':'')+x.title];}):to==='goal'?D.goals.map(function(x){return [x.id,(x.type?x.type+' · ':'')+x.title];}):to==='client'?D.clients.map(function(x){return [x.id,x.name];}):to==='fund'?D.funds.map(function(x){return [x.id,x.name];}):to==='plan'?(D.plan?[[D.plan.id,D.plan.name||'Plan']]:[]):to==='business'?(D.businesses||[]).map(function(x){return [x.id,x.name];}):to==='idea'?D.ideas.map(function(x){return [x.id,x.name+(x.status?' · '+x.status:'')];}):[];return L;}
 function fieldHTML(fd,i,v){var nm='x'+i,lab=esc(fd.l);
  switch(fd.k){
-  case 'title':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="text" maxlength="1900" required value="'+esc(v||'')+'"></label>';
+  case 'title':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="text" maxlength="1900"'+(fd.opt?'':' required')+' value="'+esc(v||'')+'"></label>';
   case 'text':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="text" maxlength="1900" value="'+esc(v||'')+'"></label>';
   case 'long':return '<label class="f full">'+lab+'<textarea class="in" name="'+nm+'" rows="'+(String(v||'').length>300?6:3)+'" maxlength="19000">'+esc(v||'')+'</textarea></label>';
   case 'number':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="number" step="any" inputmode="decimal" value="'+(v===''||v==null?'':esc(v))+'"></label>';
@@ -689,6 +708,7 @@ function readEditor(form){var sc=D.schema[EDIT.e],out={},creating=!EDIT.id;
   else if(fd.k==='checkbox')same=!!o===v;
   else same=String(o==null?'':o)===v;
   if(!same)out[fd.p]=v;});
+ if(creating)sc.fields.forEach(function(fd){if(fd.k==='title'&&fd.opt&&!out[fd.p])out[fd.p]=out.Category||'Work';});
  return out;}
 function ideaExtra(i){var r=D.records[i.id],f=r?r.f:{},h='';
  if(f.Description)h+='<small class="idesc">'+esc(f.Description)+'</small>';
@@ -716,6 +736,7 @@ function newDefaults(k,pre){var t=isoToday();switch(k){
  case 'vision':return {Status:'Active',Type:'Key goal'};
  case 'business':return {Status:'Active'};
  case 'bucket':return {Status:'Someday',Category:'Travel'};
+ case 'time':var tm={Date:t,Hours:1,Category:pre||'Client work'};if(tm.Category==='Client work'){var ac=activeClients();if(ac.length===1)tm.Client=[ac[0].id];}return tm;
  case 'scenario':return D.plan?{Plan:[D.plan.id]}:{};
  case 'lifestyle':return {Type:pre||'Maintenance',Status:pre==='Wishlist'?'Want':'Own it'};
  default:return {};}}

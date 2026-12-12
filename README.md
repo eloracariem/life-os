@@ -30,6 +30,9 @@ On a client, set **Platform fee (%)** (10 for Upwork) and **VAT on the platform 
 ## Client tasks
 Tasks have a **Client** field. On the Freelance page each client card lists its tasks, with an **Add task** button that fills in the client and the Freelance Career life area. You can also pick the client in any task form.
 
+## Time log
+The **Time Log** Notion database records hours by category: client work, business projects, Life OS, Claude skills, learning, admin or other, optionally with a client and a project. On the Overview, **Log time** (quick actions) or the category buttons on the **Time this week** card open a short form with today and 1 hour filled in. The card shows hours this week, compared with last week, plus this month, a day-by-day bar and the split by category. The app loads the last three months.
+
 ## Appointments
 Meetings and appointments live in the Notion database "Appointments" (under System Databases). Each one has a start time, an optional end time, Personal or Business, a kind, who it is with, where, a call link, and an optional link to a business or idea. They are separate from tasks. The Overview shows the next two weeks, Personal Life shows personal ones, and Business & Ideas shows business meetings. The assistant reads out today's appointments with their times in the morning briefing.
 

@@ -447,3 +447,22 @@ textarea.in{resize:vertical;font:inherit;line-height:1.45;min-height:64px}
 .ctasks .ctl .link svg{width:13px;height:13px}
 .ctasks .row{padding:6px 0}
 .ctasks .row .t b{font-size:13px}
+
+/* time log card */
+.tcard .ttop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.tcard .ttop b{display:block;font:600 30px/1 var(--head);font-variant-numeric:tabular-nums}
+.tcard .ttop small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.tdays{display:flex;gap:5px;height:56px;align-items:flex-end}
+.tdays span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:14px;height:100%}
+.tdays i{display:block;width:100%;border-radius:4px;background:linear-gradient(180deg,var(--accent),var(--accent2));min-height:0}
+.tdays span::before{content:'';flex:1}
+.tdays em{font:600 9px/1 var(--head);font-style:normal;color:var(--muted);margin-top:4px}
+.tdays span.on em{color:var(--accent)}
+.tstack{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--inset);margin-bottom:8px}
+.tstack i{display:block;height:100%}
+.tlist .kv b small{font-weight:500;color:var(--muted);font-size:11px;margin-left:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.tquick{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tquick button{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--inset);color:var(--ink);border-radius:999px;padding:6px 11px;font:500 12px var(--body);cursor:pointer}
+.tquick button .dot{margin-right:6px}
+.tquick button:hover{border-color:var(--accent)}
