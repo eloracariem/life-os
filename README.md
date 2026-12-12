@@ -33,6 +33,8 @@ Tasks have a **Client** field. On the Freelance page each client card lists its 
 ## Time log
 The **Time Log** Notion database records hours by category: client work, business projects, Life OS, Claude skills, learning, admin or other, optionally with a client and a project. On the Overview, **Log time** (quick actions) or the category buttons on the **Time this week** card open a short form with today and 1 hour filled in. The card shows hours this week, compared with last week, plus this month, a day-by-day bar and the split by category. The app loads the last three months.
 
+**Timer:** tap a category on the card to start a timer; Stop logs the hours. A running timer is a Time Log entry with a start and no end, so it keeps running after closing the app and shows on any device. While it runs, a clock with a Stop button sits in the top bar on every page. Starting another category stops the current timer first. Discard deletes it. Client cards on the Freelance page show hours logged for that client this week and this month, roughly what that earned, and a running timer.
+
 ## Appointments
 Meetings and appointments live in the Notion database "Appointments" (under System Databases). Each one has a start time, an optional end time, Personal or Business, a kind, who it is with, where, a call link, and an optional link to a business or idea. They are separate from tasks. The Overview shows the next two weeks, Personal Life shows personal ones, and Business & Ideas shows business meetings. The assistant reads out today's appointments with their times in the morning briefing.
 

@@ -466,3 +466,29 @@ textarea.in{resize:vertical;font:inherit;line-height:1.45;min-height:64px}
 .tquick button{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--inset);color:var(--ink);border-radius:999px;padding:6px 11px;font:500 12px var(--body);cursor:pointer}
 .tquick button .dot{margin-right:6px}
 .tquick button:hover{border-color:var(--accent)}
+
+/* timer */
+.tbox{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:12px;border-radius:14px;background:var(--inset);border:1px dashed var(--line)}
+.tbox small{font-size:12px;color:var(--muted)}
+.tbox.on{border:1px solid var(--c);background:var(--solid);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+.tbox.on small{display:flex;align-items:center;font-weight:600;color:var(--ink)}
+.tbox.on b{display:block;font:600 26px/1.1 var(--head);font-variant-numeric:tabular-nums;margin-top:4px}
+.tbox .tbtns{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.tbox .btn svg{width:14px;height:14px}
+.tbox .link{background:none;border:0;color:var(--muted);font:500 12px var(--body);cursor:pointer;padding:2px 0}
+.tbox .link.armed{color:var(--bad)}
+.dot.pulse{background:var(--c);animation:tpulse 1.4s ease-in-out infinite}
+@keyframes tpulse{50%{opacity:.35}}
+.tquick button svg{width:12px;height:12px;margin-right:5px;stroke:currentColor}
+.tquick button.on{border-color:var(--accent);color:var(--accent);cursor:default}
+.tpill{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:999px;border:1px solid var(--c);background:var(--solid);font-size:13px}
+.tpill>i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:tpulse 1.4s ease-in-out infinite}
+.tpill b{font-variant-numeric:tabular-nums;font-weight:600}
+.tpill .tbtn{padding:5px 10px}
+@media (max-width:760px){.tpill>span{display:none}}
+@media (prefers-reduced-motion:reduce){.dot.pulse,.tpill>i{animation:none}}
+
+.ctime{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding:7px 9px;border-radius:10px;background:var(--inset);font-size:12px;color:var(--muted)}
+.ctime svg{width:14px;height:14px;stroke:var(--accent)}
+.ctime b{color:var(--ink);font-weight:600}
+.ctime .chip{margin-left:auto;font-variant-numeric:tabular-nums}

@@ -194,7 +194,7 @@ function sideHTML(r){var h='<div class="brand"><div class="mono">L</div><div><b>
  return h+'</nav><div class="sidefoot"><b>Discipline today, freedom tomorrow.</b>Priorities: own space, income, steady execution.<form method="post" action="/api/logout" style="margin-top:10px"><button class="tbtn" type="submit">'+icon('out')+'Sign out</button></form></div>';}
 function curTheme(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;try{return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}catch(e){return 'light';}}
 function topbar(){var dark=curTheme()==='dark',t=D&&D.loadedAt?new Date(D.loadedAt):null;
- return '<div class="top"><span class="hud">'+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+'</span><span class="live"><i style="background:var(--good);box-shadow:0 0 10px var(--good)"></i>'+(t?'Live from Notion · updated '+t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'Connecting to Notion')+'</span><span class="sp"></span><button class="tbtn" data-act="refresh">'+icon('refresh')+'Refresh</button><button class="tbtn" data-act="settings">'+icon('sliders')+'Targets</button><button class="tbtn" data-act="theme" aria-label="Switch to '+(dark?'light':'dark')+' mode">'+icon(dark?'sun':'moon')+(dark?'Light':'Dark')+'</button></div>';}
+ return '<div class="top"><span class="hud">'+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+'</span><span class="live"><i style="background:var(--good);box-shadow:0 0 10px var(--good)"></i>'+(t?'Live from Notion · updated '+t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'Connecting to Notion')+'</span><span class="sp"></span>'+timerPill()+'<button class="tbtn" data-act="refresh">'+icon('refresh')+'Refresh</button><button class="tbtn" data-act="settings">'+icon('sliders')+'Targets</button><button class="tbtn" data-act="theme" aria-label="Switch to '+(dark?'light':'dark')+' mode">'+icon(dark?'sun':'moon')+(dark?'Light':'Dark')+'</button></div>';}
 
 /* ---------- shared pieces ---------- */
 function ed(e,id,label){return '<button type="button" class="lnk" data-act="edit" data-e="'+e+'" data-id="'+id+'" title="Edit">'+esc(label)+icon('pen','pn')+'</button>';}
@@ -205,6 +205,9 @@ function kpi(i,l,v,s,cls){return '<div class="kpi"><div class="ico">'+icon(i)+'<
 function dueChip(d){if(d===null)return '<span class="chip">No date</span>';if(d<0)return '<span class="chip bad">'+(-d)+'d overdue</span>';if(d===0)return '<span class="chip hot">Today</span>';if(d===1)return '<span class="chip">Tomorrow</span>';var b=base();b.setDate(b.getDate()+d);return '<span class="chip">'+b.toLocaleDateString('en-GB',{weekday:'short'})+' '+b.getDate()+' '+MS[b.getMonth()]+'</span>';}
 function taskRow(t,showProj){var done=isDone(t),p=projOf(t),d=daysTo(t.due);
  return '<div class="row'+(done?' done':'')+'"><button class="chk'+(done?' on':'')+'" data-act="toggle" data-id="'+t.id+'" aria-pressed="'+done+'" aria-label="Mark done: '+esc(t.title)+'">'+icon('check')+'</button><div class="t"><b>'+ed('task',t.id,t.title)+'</b>'+(showProj?'<small>'+(t.top3?'Top 3 today · ':'')+esc(p?p.name:((t.clientIds&&t.clientIds[0]&&CL[t.clientIds[0]])?CL[t.clientIds[0]].name:(t.area||'No project')))+'</small>':'')+'</div>'+(done?'<span class="chip good">Done</span>':dueChip(d))+'</div>';}
+function clientTime(c){var mine=function(t){return t.clientIds.indexOf(c.id)>=0;},wk=sum(timeIn(monday()).filter(mine).map(function(t){return t.hours;})),mo=sum(timeIn(curKey()+'-01').filter(mine).map(function(t){return t.hours;})),rt=runningTimer(),run=rt&&mine(rt);
+ if(!wk&&!mo&&!run)return '';var n=netRate(c);
+ return '<div class="ctime">'+icon('clock')+'<span><b>'+hrs(wk)+'</b> this week · <b>'+hrs(mo)+'</b> this month'+(n&&mo?' · about '+eur(mo*n)+' earned':'')+'</span>'+(run?'<span class="chip hot" data-tick="'+tStart(rt)+'">'+clockTxt(Date.now()-tStart(rt))+'</span>':'')+'</div>';}
 function clientTasks(c){var ts=D.tasks.filter(function(t){return (t.clientIds||[]).indexOf(c.id)>=0;}).sort(function(a,b){return (isDone(a)-isDone(b))||((a.due||'9')<(b.due||'9')?-1:1);});var open=ts.filter(function(t){return !isDone(t);});
  return '<div class="ctasks"><div class="ctl"><span>Tasks'+(open.length?' · '+open.length+' open':'')+'</span><button class="link" data-act="new" data-kind="task" data-pre="client:'+c.id+'">'+icon('plus')+'Add task</button></div>'+ts.filter(function(t,i){return !isDone(t)||i<open.length+2;}).slice(0,8).map(function(t){return taskRow(t,false);}).join('')+'</div>';}
 function emptyMsg(s){return '<p class="note" style="margin:0">'+s+'</p>';}
@@ -342,17 +345,35 @@ function comingUp(){var o=[];
 var TCAT=['Client work','Business projects','Life OS','Claude skills','Learning','Admin','Other'];
 var TCOL={'Client work':'#c2406b','Business projects':'#e08a5a','Life OS':'#9a6bd1','Claude skills':'#e46aa7','Learning':'#4fa77f','Admin':'#8a8190','Other':'#b7a9b2'};
 function hrs(n){n=Math.round((Number(n)||0)*4)/4;var h=Math.floor(n),m=Math.round((n-h)*60);return h+'h'+(m?' '+m+'m':'');}
-function timeIn(a,b){return (D.time||[]).filter(function(t){var d=String(t.date).slice(0,10);return d>=a&&(!b||d<b);});}
+function timeIn(a,b){return (D.time||[]).filter(function(t){var d=String(t.date).slice(0,10);return t.hours>0&&d>=a&&(!b||d<b);});}
+/* Timer: a running timer is a Time Log entry with a start and no end, so it survives reloads and works across devices. */
+function runningTimer(){return (D&&D.time||[]).filter(function(t){return t.timerStart&&!t.timerEnd&&!t.hours;}).sort(function(a,b){return a.timerStart<b.timerStart?1:-1;})[0]||null;}
+function tStart(t){var k='lifeos.timer.'+t.id,v=null;try{v=localStorage.getItem(k);}catch(e){}return new Date(v||t.timerStart).getTime();}
+function clockTxt(ms){var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+':'+p2(m)+':'+p2(x);}
+function timerPill(){var t=runningTimer();if(!t)return '';
+ return '<span class="tpill" style="--c:'+(TCOL[t.category]||'var(--accent)')+'"><i></i><span>'+esc(t.category)+'</span><b data-tick="'+tStart(t)+'">'+clockTxt(Date.now()-tStart(t))+'</b><button class="tbtn" data-act="tstop">'+icon('stop')+'Stop</button></span>';}
+function timerBox(){var t=runningTimer();
+ if(t){var c=t.clientIds[0]&&CL[t.clientIds[0]];return '<div class="tbox on" style="--c:'+(TCOL[t.category]||'var(--accent)')+'"><div><small><i class="dot pulse"></i>Timer running · '+esc(t.category)+(c?' · '+esc(c.name):'')+'</small><b data-tick="'+tStart(t)+'">'+clockTxt(Date.now()-tStart(t))+'</b></div><div class="tbtns"><button class="btn pri" data-act="tstop">'+icon('stop')+'Stop</button><button class="link" data-act="tdiscard">Discard</button></div></div>';}
+ return '<div class="tbox"><small>Start a timer: tap what you are working on below</small></div>';}
+function startTimer(cat){var now=new Date().toISOString(),v={Entry:cat,Category:cat,Date:isoToday(),Timer:{start:now,end:''}};
+ if(cat==='Client work'){var ac=activeClients();if(ac.length===1)v.Client=[ac[0].id];}
+ var go=function(){return act({type:'save',entity:'time',values:v},'Timer started: '+cat).then(function(){var t=runningTimer();if(t&&Math.abs(new Date(t.timerStart).getTime()-new Date(now).getTime())<120000){try{localStorage.setItem('lifeos.timer.'+t.id,now);}catch(e){}}});};
+ var r=runningTimer();return r?stopTimer(r,true).then(go):go();}
+function stopTimer(t,quiet){var st=tStart(t),ms=Date.now()-st,h=Math.max(0.02,Math.round(ms/36e3)/100),end=new Date().toISOString();
+ try{localStorage.removeItem('lifeos.timer.'+t.id);}catch(e){}
+ var p=act({type:'save',entity:'time',id:t.id,values:{Hours:h,Timer:{start:new Date(st).toISOString(),end:end}}},quiet?'Previous timer stopped: '+hrs(h):'Logged '+hrs(h)+' of '+t.category);
+ if(!quiet&&h>8)p.then(function(){toast('That timer ran '+hrs(h)+'. If you forgot to stop it, open the entry in Notion or log the right hours.',true);});
+ return p;}
 function timeCard(){var wk=monday(),nxt=addDays(wk,7),prev=addDays(wk,-7),cur=timeIn(wk,nxt),last=timeIn(prev,wk),mo=timeIn(curKey()+'-01');
  var tot=sum(cur.map(function(t){return t.hours;})),lt=sum(last.map(function(t){return t.hours;})),by={};cur.forEach(function(t){by[t.category]=(by[t.category]||0)+t.hours;});
  var cats=TCAT.filter(function(c){return by[c];}),days=[0,1,2,3,4,5,6].map(function(i){var d=addDays(wk,i);return {d:d,h:sum(cur.filter(function(t){return String(t.date).slice(0,10)===d;}).map(function(t){return t.hours;}))};}),mx=Math.max.apply(null,days.map(function(x){return x.h;}).concat([1])),today=isoToday();
- var h='<div class="card tcard"><div class="ch"><h2>Time this week</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="time">'+icon('plus')+'Log</button></div>';
+ var h='<div class="card tcard"><div class="ch"><h2>Time this week</h2><button class="btn" style="padding:5px 12px" data-act="new" data-kind="time">'+icon('plus')+'Log hours</button></div>'+timerBox();
  h+='<div class="ttop"><div><b>'+hrs(tot)+'</b><small>'+(lt?(tot>=lt?'+':'−')+hrs(Math.abs(tot-lt))+' vs last week':'this week')+' · '+hrs(sum(mo.map(function(t){return t.hours;})))+' this month</small></div>'
   +'<div class="tdays" role="img" aria-label="Hours per day this week">'+days.map(function(x,i){return '<span class="'+(x.d===today?'on':'')+'" title="'+esc(fmtDay(x.d)+': '+hrs(x.h))+'"><i style="height:'+(x.h?Math.max(8,x.h/mx*100):0)+'%"></i><em>'+'MTWTFSS'[i]+'</em></span>';}).join('')+'</div></div>';
  if(tot){h+='<div class="tstack">'+cats.map(function(c){return '<i style="width:'+by[c]/tot*100+'%;background:'+TCOL[c]+'" title="'+esc(c)+'"></i>';}).join('')+'</div>'
   +'<div class="tlist">'+cats.sort(function(a,b){return by[b]-by[a];}).map(function(c){return '<div class="kv"><span><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</span><b>'+hrs(by[c])+' <small>'+Math.round(by[c]/tot*100)+'%</small></b></div>';}).join('')+'</div>';}
- else h+=emptyMsg('No time logged this week. Tap Log, pick the hours and what it was for.');
- h+='<div class="tquick">'+['Client work','Business projects','Life OS','Claude skills','Learning'].map(function(c){return '<button data-act="new" data-kind="time" data-pre="'+esc(c)+'"><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</button>';}).join('')+'</div>';
+ else h+=emptyMsg('No time logged this week yet.');
+ var rt=runningTimer();h+='<div class="tquick">'+['Client work','Business projects','Life OS','Claude skills','Learning','Admin'].map(function(c){var on=rt&&rt.category===c;return '<button data-act="tstart" data-cat="'+esc(c)+'"'+(on?' class="on" disabled':'')+' aria-label="Start timer: '+esc(c)+'">'+icon(on?'stop':'play')+'<i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</button>';}).join('')+'</div>';
  return h+'</div>';}
 
 /* ---------- appointments ---------- */
@@ -415,7 +436,7 @@ function viewFreelance(){var active=activeClients(),st=incomeStats();
  h+='<div class="kpis">'+kpi('users','Active clients',String(active.length),D.clients.filter(function(c){return c.status==='Lead';}).length+' leads','mut')+kpi('euro','Expected a month',eur(st.expected),'from active clients','')+kpi('trend','Hourly rate you keep',st.rate?eur2(st.rate):'-',activeClients().some(function(c){return netRate(c)>0;})?'after platform fee and VAT':'from logged hours and income','mut')+kpi('target','Income target',eur(UI.incomeTarget),pc(st.pct)+' reached this month','mut')+'</div>';
  var cols=['Lead','Active','Paused','Ended'];
  h+='<div class="g"><div class="card c12"><div class="ch"><h2>Client pipeline</h2>'+src('Clients')+'</div><div class="board">'+cols.map(function(s){var cs=D.clients.filter(function(c){return (c.status||'Lead')===s;});
-  return '<div class="col"><h3>'+s+'<span>'+cs.length+'</span></h3>'+cs.map(function(c){return '<div class="cc"><b>'+ed('client',c.id,c.name)+'</b><small>'+(c.rate?(c.currency==='USD'?'$':'€')+c.rate+'/h'+(netRate(c)?' · you get '+eur2(netRate(c))+'/h':''):'No rate yet')+(c.hoursPerWeek?' · '+c.hoursPerWeek+' h/week':'')+'</small>'+(cExpected(c)?'<small>Expected '+eur(cExpected(c))+' / month</small>':'')+(c.revenue?'<small>Logged '+eur(c.revenue)+'</small>':'')+clientTasks(c)
+  return '<div class="col"><h3>'+s+'<span>'+cs.length+'</span></h3>'+cs.map(function(c){return '<div class="cc"><b>'+ed('client',c.id,c.name)+'</b><small>'+(c.rate?(c.currency==='USD'?'$':'€')+c.rate+'/h'+(netRate(c)?' · you get '+eur2(netRate(c))+'/h':''):'No rate yet')+(c.hoursPerWeek?' · '+c.hoursPerWeek+' h/week':'')+'</small>'+(cExpected(c)?'<small>Expected '+eur(cExpected(c))+' / month</small>':'')+(c.revenue?'<small>Logged '+eur(c.revenue)+'</small>':'')+clientTime(c)+clientTasks(c)
    +'<select data-act="cstatus" data-id="'+c.id+'" aria-label="Status for '+esc(c.name)+'">'+cols.map(function(o){return '<option'+(o===(c.status||'Lead')?' selected':'')+'>'+o+'</option>';}).join('')+'</select></div>';}).join('')+'</div>';}).join('')+'</div></div>';
  h+=incomeCommand();
  var byRev=active.slice().sort(function(a,b){return cExpected(b)-cExpected(a);}),mx=Math.max.apply(null,byRev.map(function(c){return cExpected(c);}).concat([1]));
@@ -632,6 +653,7 @@ function viewResources(){var A=D.admin;
  return h+'</div>';}
 function view(r){if(r==='dashboard')return viewDashboard();if(r==='financial')return viewFinancial();if(r==='freelance')return viewFreelance();if(r==='goals')return viewGoals();if(r==='business')return viewBusiness();if(r==='vision')return viewVision();if(r==='personal')return viewPersonal();if(r==='learning')return viewLearning();if(r==='ai')return viewAI();return viewResources();}
 
+setInterval(function(){var n=Date.now();Array.prototype.forEach.call(document.querySelectorAll('[data-tick]'),function(e){e.textContent=clockTxt(n-Number(e.getAttribute('data-tick')));});},1000);
 function render(keepScroll){var y=window.scrollY,r=route();VL=null;
  document.getElementById('side').innerHTML=sideHTML(r);
  var main=document.getElementById('main');
@@ -769,6 +791,9 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-act
  else if(a==='settings'){openModal('settings');}
  else if(a==='close'){closeModal();}
  else if(a==='go'){location.hash=el.getAttribute('data-to');}
+ else if(a==='tstart'){startTimer(el.getAttribute('data-cat'));}
+ else if(a==='tstop'){var rt=runningTimer();if(rt)stopTimer(rt);}
+ else if(a==='tdiscard'){var rd=runningTimer();if(!rd)return;if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Tap again to discard';return;}try{localStorage.removeItem('lifeos.timer.'+rd.id);}catch(e){}act({type:'delete',entity:'time',id:rd.id},'Timer discarded');}
  else if(a==='speak'){if(speaking)stopTalk();else if(D)speak(briefing().say,function(){briefPending=false;});}
  else if(a==='voice'){UI.voice=UI.voice===false;saveUI();if(!UI.voice)stopTalk();render(true);toast(UI.voice?'I will greet you each morning':'Morning voice off');}
  else if(a==='refresh'){toast('Refreshing…');load(true);}
