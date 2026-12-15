@@ -443,14 +443,14 @@ function viewDashboard(){var open=openTasks(),pr=planReady(),pl=D.plan;
   +'<button data-act="new" data-kind="project"><span class="ico">'+icon('folder')+'</span>Project</button>'
   +'<button data-act="new" data-kind="idea"><span class="ico">'+icon('bulb')+'</span>Idea</button>'
   +'<button data-act="new" data-kind="appt"><span class="ico">'+icon('cal')+'</span>Appointment</button></div></div>'
-  +timeCard()+choresCard()
+  +timeCard()
   +'<div class="card"><div class="ch"><h2>Smart shortcuts</h2></div><div class="sc">'
   +'<button data-act="speak"><span class="ico">'+icon('cal')+'</span><span><b>Plan my day</b><small>Hear your tasks and deadlines</small></span>'+icon('chev','ch2')+'</button>'
   +'<button data-act="new" data-kind="review"><span class="ico">'+icon('check')+'</span><span><b>Weekly review</b><small>Wins, gaps, next week</small></span>'+icon('chev','ch2')+'</button>'
   +'<a href="#financial"><span class="ico">'+icon('key')+'</span><span><b>Moving-out plan</b><small>Adjust the numbers</small></span>'+icon('chev','ch2')+'</a>'
   +'<a href="#business"><span class="ico">'+icon('calc')+'</span><span><b>Revenue calculator</b><small>Test a business idea</small></span>'+icon('chev','ch2')+'</a></div></div>'
   +'<div class="card"><div class="ch"><h2>Goals</h2>'+src('Goals')+'</div>'+(topGoals().length?'<div class="rings">'+topGoals().map(function(g){return '<figure>'+ring(goalPct(g),78)+'<figcaption>'+esc(g.title)+'</figcaption></figure>';}).join('')+'</div>':emptyMsg('No active goals yet. Add them on Goals & Projects.'))+'</div></div>';
- h+='<div class="colm mid">'+holoCard()+'</div>';
+ h+='<div class="colm mid">'+holoCard()+choresCard()+'</div>';
  var cu=comingUp();
  h+='<div class="colm">'+apptCard('','','Appointments')+'<div class="card"><div class="ch"><h2>Today\'s focus</h2>'+src('Tasks')+'</div><div class="rows">'+(open.slice(0,6).map(function(x){return taskRow(x.t,true);}).join('')||emptyMsg('All clear. Add a task to plan your next move.'))+'</div></div>'
   +'<div class="card"><div class="ch"><h2>Coming up</h2>'+src('Projects · Goals · Admin')+'</div><div class="rows">'+(cu.map(function(e){var d=parseD(e.iso);return '<div class="row"><div class="datebox"><b>'+d.getDate()+'</b><span>'+MS[d.getMonth()]+'</span></div><div class="t"><b>'+(e.e?ed(e.e,e.id,e.t):esc(e.t))+'</b><small>'+esc(e.k)+'</small></div>'+dueChip(e.d)+'</div>';}).join('')||emptyMsg('Nothing dated in the next weeks. Add deadlines to projects and milestones.'))+'</div></div>'
