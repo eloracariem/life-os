@@ -498,3 +498,19 @@ textarea.in{resize:vertical;font:inherit;line-height:1.45;min-height:64px}
 .tgrid button{display:flex;align-items:center;gap:4px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--ink);font:500 14px var(--body);cursor:pointer;text-align:left}
 .tgrid button svg{width:16px;height:16px;margin-left:auto;stroke:var(--accent)}
 .tgrid button:hover,.tgrid button:focus-visible{border-color:var(--accent)}
+
+/* recent time entries */
+.trecent{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.trecent summary{cursor:pointer;font:600 10px/1.6 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);list-style:none;display:flex;align-items:baseline;gap:8px}
+.trecent summary::-webkit-details-marker{display:none}
+.trecent summary::after{content:'+';margin-left:auto;font-size:14px}
+.trecent[open] summary::after{content:'−'}
+.trecent summary small{font:500 11px var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.trow{display:flex;align-items:center;gap:6px;width:100%;padding:8px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.trow:last-child{border-bottom:0}
+.trow span{flex:1;min-width:0;display:flex;flex-direction:column}
+.trow b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow small{font-size:11px;color:var(--muted)}
+.trow em{font-style:normal;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.trow .pn{width:13px;height:13px;stroke:var(--muted)}
+.trow:hover b{color:var(--accent)}

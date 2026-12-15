@@ -376,6 +376,9 @@ function timeCard(){var wk=monday(),nxt=addDays(wk,7),prev=addDays(wk,-7),cur=ti
  if(tot){h+='<div class="tstack">'+cats.map(function(c){return '<i style="width:'+by[c]/tot*100+'%;background:'+TCOL[c]+'" title="'+esc(c)+'"></i>';}).join('')+'</div>'
   +'<div class="tlist">'+cats.sort(function(a,b){return by[b]-by[a];}).map(function(c){return '<div class="kv"><span><i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</span><b>'+hrs(by[c])+' <small>'+Math.round(by[c]/tot*100)+'%</small></b></div>';}).join('')+'</div>';}
  else h+=emptyMsg('No time logged this week yet.');
+ var rec=(D.time||[]).filter(function(t){return t.hours>0;}).sort(function(a,b){var x=String(b.date).slice(0,10),y=String(a.date).slice(0,10);return x<y?-1:x>y?1:(b.timerEnd||'')<(a.timerEnd||'')?-1:1;}).slice(0,8);
+ if(rec.length)h+='<details class="trecent"'+(UI.trOpen?' open':'')+'><summary>Recent entries <small>tap one to change it</small></summary>'+rec.map(function(t){var c=t.clientIds[0]&&CL[t.clientIds[0]],nm=t.title&&t.title!==t.category?t.title:(c?c.name:t.category);
+  return '<button type="button" class="trow" data-act="edit" data-e="time" data-id="'+t.id+'"><i class="dot" style="background:'+(TCOL[t.category]||'#999')+'"></i><span><b>'+esc(nm)+'</b><small>'+esc(fmtDay(String(t.date).slice(0,10))+(nm!==t.category?' · '+t.category:''))+'</small></span><em>'+hrs(t.hours)+'</em>'+icon('pen','pn')+'</button>';}).join('')+'</details>';
  var rt=runningTimer();h+='<div class="tquick">'+['Client work','Business projects','Life OS','Claude skills','Learning','Admin'].map(function(c){var on=rt&&rt.category===c;return '<button data-act="tstart" data-cat="'+esc(c)+'"'+(on?' class="on" disabled':'')+' aria-label="Start timer: '+esc(c)+'">'+icon(on?'stop':'play')+'<i class="dot" style="background:'+TCOL[c]+'"></i>'+esc(c)+'</button>';}).join('')+'</div>';
  return h+'</div>';}
 
@@ -657,6 +660,7 @@ function viewResources(){var A=D.admin;
 function view(r){if(r==='dashboard')return viewDashboard();if(r==='financial')return viewFinancial();if(r==='freelance')return viewFreelance();if(r==='goals')return viewGoals();if(r==='business')return viewBusiness();if(r==='vision')return viewVision();if(r==='personal')return viewPersonal();if(r==='learning')return viewLearning();if(r==='ai')return viewAI();return viewResources();}
 
 setInterval(function(){var n=Date.now();Array.prototype.forEach.call(document.querySelectorAll('[data-tick]'),function(e){e.textContent=clockTxt(n-Number(e.getAttribute('data-tick')));});},1000);
+document.addEventListener('toggle',function(e){if(e.target&&e.target.classList&&e.target.classList.contains('trecent'))UI.trOpen=e.target.open;},true);
 function render(keepScroll){var y=window.scrollY,r=route();VL=null;
  document.getElementById('side').innerHTML=sideHTML(r);
  var main=document.getElementById('main');
@@ -701,7 +705,7 @@ function fieldHTML(fd,i,v){var nm='x'+i,lab=esc(fd.l);
   case 'long':return '<label class="f full">'+lab+'<textarea class="in" name="'+nm+'" rows="'+(String(v||'').length>300?6:3)+'" maxlength="19000">'+esc(v||'')+'</textarea></label>';
   case 'number':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="number" step="any" inputmode="decimal" value="'+(v===''||v==null?'':esc(v))+'"></label>';
   case 'date':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="date" value="'+esc(String(v||'').slice(0,10))+'"></label>';
-  case 'when':v=v||{};return '<label class="f">Starts<input class="in" name="'+nm+'" type="datetime-local" required value="'+esc(localInput(v.start))+'"></label><label class="f">Ends (optional)<input class="in" name="'+nm+'e" type="datetime-local" value="'+esc(v.end?localInput(v.end):'')+'"></label>';
+  case 'when':v=v||{};return '<label class="f">'+(fd.opt?'Timer started':'Starts')+'<input class="in" name="'+nm+'" type="datetime-local"'+(fd.opt?'':' required')+' value="'+esc(localInput(v.start))+'"></label><label class="f">'+(fd.opt?'Timer ended':'Ends (optional)')+'<input class="in" name="'+nm+'e" type="datetime-local" value="'+esc(v.end?localInput(v.end):'')+'"></label>';
   case 'url':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="url" placeholder="https://" value="'+esc(v||'')+'"></label>';
   case 'email':return '<label class="f">'+lab+'<input class="in" name="'+nm+'" type="email" value="'+esc(v||'')+'"></label>';
   case 'image':return '<label class="f full">'+lab+'<input class="in" name="'+nm+'" type="url" placeholder="https://" value="'+esc(v||'')+'">'+(/^https:\/\//.test(v||'')?'<img class="imgprev" src="'+esc(v)+'" alt="">':'')+'</label>';
