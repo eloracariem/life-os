@@ -514,3 +514,36 @@ textarea.in{resize:vertical;font:inherit;line-height:1.45;min-height:64px}
 .trow em{font-style:normal;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .trow .pn{width:13px;height:13px;stroke:var(--muted)}
 .trow:hover b{color:var(--accent)}
+
+/* house chores */
+.chsum{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin:-2px 0 12px}
+.chsum b{color:var(--ink);font-size:16px;font-weight:650;margin-right:2px}
+.chsum small{font-size:11.5px}
+.chtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.chtile{position:relative}
+.chmain{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 12px 10px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:76px;transition:transform .12s,background .2s,border-color .2s}
+.chmain:active{transform:scale(.96)}
+.chmain:hover{border-color:var(--cc)}
+.chico{font-size:20px;line-height:1}
+.chname{font-size:13px;font-weight:600;line-height:1.2}
+.chn{position:absolute;top:8px;right:9px;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--cc);padding:0 6px}
+.chn:empty{display:none}
+.chn svg{width:13px;height:13px;stroke:#fff;stroke-width:3}
+.chtile.on .chmain{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--inset))}
+.chminus{position:absolute;bottom:7px;right:7px;width:26px;height:26px;border-radius:13px;border:1px solid var(--line);background:var(--solid);color:var(--muted);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.chminus:hover{color:var(--ink);border-color:var(--cc)}
+.chscroll{overflow-x:auto;margin:0 -4px}
+.chweek{width:100%;border-collapse:collapse;font-size:12.5px;min-width:420px}
+.chweek th,.chweek td{padding:5px 3px;text-align:center;font-weight:500}
+.chweek thead th{color:var(--muted);font-size:11.5px}
+.chweek thead th small{display:block;font-size:10.5px;opacity:.8}
+.chweek tbody th{text-align:left;white-space:nowrap;padding-right:10px;font-weight:550}
+.chweek .td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.chweek thead th.td{color:var(--ink);font-weight:700}
+.chweek td i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;color:#fff;font-style:normal;font-weight:700;font-size:12px}
+.chweek td i.z{background:var(--inset);border:1px dashed var(--line)}
+.chweek td button{background:none;border:0;padding:0;cursor:pointer}
+.chweek .tot{font-weight:700;color:var(--ink)}
+.chweek th{text-transform:none;letter-spacing:0;font-family:inherit}
+.chweek tbody th{color:var(--ink);font-size:12.5px}
+@media (max-width:640px){.chweek{min-width:0;font-size:12px}.chweek tbody th{padding-right:4px}.chweek .lbl{display:none}.chweek td i{width:22px;height:22px;border-radius:7px}.chweek th,.chweek td{padding:5px 1px}}

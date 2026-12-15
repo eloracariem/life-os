@@ -50,3 +50,7 @@ cp .env.example .env.local   # fill in the values
 npm install
 npm run dev
 ```
+
+## House chores
+
+The Overview and Personal Life pages have a **Chores today** card. Tap a chore tile each time you do it (dishwasher, set the table, kitchen, toilet, living room, stairs, laundry); the badge shows how many times today, and the small − undoes one. Taps are batched and saved to the **Chores Log** database in Notion (one row per chore per day, with a Count). Personal Life also shows the week as a grid; tap a filled day to add minutes or notes. Use **+ Other** for anything not on the list. To add a new chore type, add an option to the Chore select in Notion and to `CHORES` in `public/app.js` and `lib/schema.js`.

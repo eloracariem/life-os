@@ -256,9 +256,9 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Bad request' }, { status: 400 }); }
   try {
-    await handle(body || {});
+    const res = await handle(body || {});
     clearCache();
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, id: res && res.id ? res.id : undefined });
   } catch (e) {
     const status = e.status === 400 ? 400 : 502;
     const msg = e.status === 400 ? e.message
